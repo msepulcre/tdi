@@ -1,0 +1,37 @@
+{
+  "python": "3.12.16",
+  "numpy": "2.5.5",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "information_bits": 1200,
+  "seed": 20261211,
+  "generators": [
+    "1011011",
+    "1111001"
+  ],
+  "decision_depth": 35,
+  "measurements": {
+    "numpy": {
+      "seconds": [
+        0.04118159995414317,
+        0.0522542999824509,
+        0.04964370001107454
+      ],
+      "median_seconds": 0.04964370001107454,
+      "decoded_bits": 1166,
+      "errors": 0
+    },
+    "FECConv": {
+      "seconds": [
+        2.212447300029453,
+        2.2399972999701276,
+        2.5033657000167295
+      ],
+      "median_seconds": 2.2399972999701276,
+      "decoded_bits": 1166,
+      "errors": 0
+    }
+  },
+  "speedup": 45.12148166777311,
+  "same_decisions_this_sample": true,
+  "note": "Estado inicial cero en NumPy; empates/inicializaci\u00f3n pueden diferir de FECConv."
+}
