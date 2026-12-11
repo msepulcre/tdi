@@ -19,7 +19,7 @@ RESULTS = Path(os.environ.get('TDI_RESULTS_DIR',ROOT/'resultados/proyecto_final'
 st.set_page_config(page_title='TDI · Laboratorio de comunicaciones',layout='wide')
 st.title('Laboratorio de comunicaciones extremo a extremo')
 st.write('Configura el enlace, transmite y compara la información recibida. Guarda cada ensayo para tu informe.')
-defaults = st.session_state.get('defaults',LinkConfig().to_dict())
+defaults = {**LinkConfig().to_dict(),**st.session_state.get('defaults',{})}
 
 
 def select(label,field,options):
@@ -29,7 +29,9 @@ def select(label,field,options):
              'hidden_fixed':'Oculto · fijo','hidden_slow':'Oculto · cambio lento',
              'hidden_switch':'Oculto · cambio brusco','direct':'Calibrado, sin ecualización',
              'ls':'Ecualizador LS','lms':'LMS','nlms':'NLMS',
-             'wiener_oracle':'Wiener · referencia de canal conocido'}
+             'wiener_oracle':'Wiener · referencia de canal conocido',
+             'visualize':'Visualizar información con errores',
+             'reliable':'Entrega con CRC y retransmisiones'}
     return st.selectbox(label,options,index=options.index(defaults[field]),
                         format_func=lambda value:names.get(value,value),key='cfg_'+field)
 
@@ -63,8 +65,11 @@ with st.sidebar:
             cfg = json.loads((folder/'configuracion.json').read_text(encoding='utf-8'))['config']
             rows.append({'experimento':folder.name,'modulación':cfg['modulation'],
                          'compresión':cfg['compression'],'FEC':cfg['coding'],
+                         'modo':cfg.get('delivery_mode','visualize'),
                          'BER tras FEC':metrics['ber_after_fec'],
                          'error de paquete':metrics['packet_error_rate'],
+                         'retransmisiones':metrics.get('retransmissions',0),
+                         'latencia media (símbolos)':metrics.get('mean_packet_latency_symbols'),
                          'bits útiles/uso':metrics['goodput_exact_blocks_bits_per_use']})
         st.dataframe(rows,hide_index=True)
 
@@ -106,6 +111,18 @@ with st.form('transmission'):
         cfg['pilot_interval'] = integer('Máximo de símbolos de datos entre entrenamientos','pilot_interval',8,65536)
         cfg['step'] = st.number_input('Paso LMS / factor NLMS',min_value=.00001,max_value=1.99,
                                     value=float(defaults['step']),format='%.5f',key='cfg_step')
+    st.subheader('Entrega y retransmisiones')
+    cfg['delivery_mode'] = select('Modo de entrega','delivery_mode',['visualize','reliable'])
+    delivery,feedback,waiting = st.columns(3)
+    with delivery:
+        cfg['max_retransmissions'] = integer('Retransmisiones máximas por paquete','max_retransmissions',0,10)
+    with feedback:
+        cfg['feedback_symbols'] = integer('Duración de ACK/NACK (símbolos)','feedback_symbols',1,4096)
+    with waiting:
+        cfg['turnaround_symbols'] = integer('Espera de retorno/procesamiento (símbolos)','turnaround_symbols',0,4096)
+    st.caption('En entrega con CRC se realiza un primer envío y, si hace falta, las retransmisiones permitidas. '
+               'El retorno ACK/NACK es ideal; su duración y la espera cuentan en el coste. '
+               'Estos tres controles no añaden coste en el modo de visualizar errores.')
     submitted = st.form_submit_button('Transmitir',type='primary')
     if submitted:
         try:
@@ -140,21 +157,34 @@ if result is not None:
     cols[1].metric('Paquetes incorrectos',f"{100*metrics['packet_error_rate']:.1f} %")
     cols[2].metric('Bits útiles / uso de canal',f"{metrics['goodput_exact_blocks_bits_per_use']:.3f}")
     cols[3].metric('Reconstrucción exacta','Sí' if metrics['exact_reconstruction'] else 'No')
+    if metrics.get('delivery_mode')=='reliable':
+        delivery_cols = st.columns(4)
+        delivery_cols[0].metric('Retransmisiones',metrics['retransmissions'])
+        delivery_cols[1].metric('Paquetes sin entregar',metrics['exhausted_packets'])
+        delivery_cols[2].metric('Latencia media / paquete',f"{metrics['mean_packet_latency_symbols']:.0f} símbolos")
+        control_cost = metrics['feedback_channel_uses']+metrics['turnaround_channel_uses']
+        delivery_cols[3].metric('Coste de retorno y espera',f'{control_cost} símbolos')
+        st.caption(f"Paquetes no entregados exactamente: {100*metrics['first_attempt_packet_error_rate']:.1f} % "
+                   f"en el primer intento; {100*metrics['packet_error_rate']:.1f} % al finalizar.")
+        if metrics['exhausted_packets']:
+            st.warning('Se ha agotado el límite de intentos en algunos paquetes. Su información queda marcada como perdida.')
     if metrics['diverged_chunks']:
         st.warning('El algoritmo adaptativo ha divergido. Los bloques afectados se marcan como perdidos.')
     left,right = st.columns(2)
     if result.source.kind=='text':
         left.text_area('Original',result.source.data.decode('utf-8',errors='replace'),height=150,disabled=True)
-        right.text_area('Recibido (? = bloque perdido)',received_text(result),height=150,disabled=True)
+        right.text_area('Recibido (? = bloque perdido o rechazado)',received_text(result),height=150,disabled=True)
     elif result.source.kind=='image':
         left.image(np.frombuffer(result.source.data,dtype=np.uint8).reshape(result.source.shape),caption='Original',clamp=True)
-        right.image(received_image(result),caption='Recibida: gris en bloques no decodificables',clamp=True)
+        right.image(received_image(result),caption='Recibida: gris en bloques no entregados',clamp=True)
     for title,fig in figures(result).items():
         st.pyplot(fig)
         plt.close(fig)
     with st.expander('Métricas, paquetes y configuración ejecutada'):
         st.json(metrics)
         st.dataframe(result.packets,hide_index=True)
+        if getattr(result,'attempts',[]):
+            st.dataframe(result.attempts,hide_index=True)
         st.json(result.config.to_dict())
     label = st.text_input('Nombre del ensayo','experimento')
     if st.button('Guardar experimento con CSV y gráficas'):

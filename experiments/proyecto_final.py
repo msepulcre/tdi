@@ -1,5 +1,6 @@
 """Ejecuta y guarda la misma simulación utilizada por el panel."""
 import argparse
+from dataclasses import replace
 import json
 from pathlib import Path
 from PIL import Image
@@ -19,6 +20,10 @@ def main():
     source.add_argument('--demo',choices=('text','image'),default='text')
     parser.add_argument('--output',type=Path,default=Path('resultados/proyecto_final'))
     parser.add_argument('--label',default='experimento')
+    parser.add_argument('--delivery-mode',choices=('visualize','reliable'))
+    parser.add_argument('--max-retransmissions',type=int)
+    parser.add_argument('--feedback-symbols',type=int)
+    parser.add_argument('--turnaround-symbols',type=int)
     args = parser.parse_args()
     config = LinkConfig()
     if args.load_experiment:
@@ -33,6 +38,12 @@ def main():
     if args.config:
         payload = json.loads(args.config.read_text(encoding='utf-8'))
         config = LinkConfig.from_dict(payload.get('config',payload))
+    overrides = {name:getattr(args,name) for name in ('delivery_mode','max_retransmissions',
+                 'feedback_symbols','turnaround_symbols') if getattr(args,name) is not None}
+    try:
+        config = replace(config,**overrides).validate()
+    except ValueError as error:
+        parser.error(str(error))
     result = simulate(data,config)
     path = save_experiment(result,args.output,args.label)
     print(json.dumps(result.metrics,ensure_ascii=False,indent=2))

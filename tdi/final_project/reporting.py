@@ -63,7 +63,7 @@ def figures(result):
     fig,axes = plt.subplots(1,2,figsize=(10,3.8),layout='constrained')
     p = result.packets
     axes[0].plot([r['packet'] for r in p],[r['errors_after_fec']/r['wire_bits'] for r in p],'.-')
-    axes[0].set(xlabel='Paquete',ylabel='BER después de FEC',ylim=(0,1))
+    axes[0].set(xlabel='Paquete',ylabel='BER después de FEC (todos los intentos)',ylim=(0,1))
     mse = result.pilot_errors
     window = min(32,len(mse))
     smooth = np.convolve(mse,np.ones(window)/window,mode='valid') if window else []
@@ -72,6 +72,26 @@ def figures(result):
     for ax in axes:
         ax.grid(alpha=.25)
     output['errores'] = fig
+    if getattr(result,'attempts',[]):
+        fig,axes = plt.subplots(1,2,figsize=(10,3.8),layout='constrained')
+        accepted = [r['delivered'] for r in p]
+        axes[0].bar([r['packet'] for r in p],[r['attempts'] for r in p],
+                    color=['tab:blue' if ok else 'tab:red' for ok in accepted])
+        axes[0].set(xlabel='Paquete',ylabel='Intentos de transmisión',
+                    title='Azul: entregado · rojo: borrado')
+        axes[0].set_ylim(bottom=0)
+        metrics = result.metrics
+        pilots,guards = metrics['pilot_symbols'],metrics['guard_symbols']
+        feedback = metrics['feedback_channel_uses']
+        waiting = metrics['turnaround_channel_uses']
+        data = metrics['forward_channel_uses']-pilots-guards
+        axes[1].bar(['Datos','Pilotos','Guardas','ACK/NACK','Espera'],
+                    [data,pilots,guards,feedback,waiting])
+        axes[1].set(ylabel='Periodos de símbolo',title='Coste de todos los intentos')
+        axes[1].tick_params(axis='x',labelrotation=25)
+        for ax in axes:
+            ax.grid(axis='y',alpha=.25)
+        output['entrega'] = fig
     if result.source.kind=='image':
         original = np.frombuffer(result.source.data,dtype=np.uint8).reshape(result.source.shape)
         restored = received_image(result)
@@ -122,14 +142,16 @@ def save_experiment(result, base, label='experimento'):
     name = f'{now:%Y%m%d_%H%M%S}_{safe_label}_{uuid4().hex[:6]}'
     staging = Path(tempfile.mkdtemp(prefix='.pendiente_',dir=base))
     # Si hay una interrupción queda la carpeta .pendiente_, identificable como incompleta.
-    write_json(staging/'configuracion.json',{'schema':1,'config':result.config.to_dict()})
+    write_json(staging/'configuracion.json',{'schema':2,'config':result.config.to_dict()})
     write_json(staging/'fuente.json',result.source.metadata())
     (staging/'fuente.bin').write_bytes(result.source.data)
     (staging/'recibido.bin').write_bytes(result.reconstructed)
     np.save(staging/'bytes_decodificables.npy',result.valid_bytes,allow_pickle=False)
+    np.save(staging/'bytes_entregados.npy',result.valid_bytes,allow_pickle=False)
     write_json(staging/'metricas.json',result.metrics)
     write_csv(staging/'metricas.csv',[result.metrics])
     write_csv(staging/'paquetes.csv',result.packets)
+    write_csv(staging/'intentos.csv',getattr(result,'attempts',[]))
     write_csv(staging/'entrenamiento.csv',result.chunks)
     samples = result.constellation
     write_csv(staging/'constelacion.csv',[dict(index=i,tx_i=float(row[0].real),tx_q=float(row[0].imag),
@@ -153,12 +175,16 @@ def save_experiment(result, base, label='experimento'):
     provenance = code_provenance(root,staging/'codigo')
     write_json(staging/'entorno.json',provenance)
     (staging/'requirements-ejecucion.txt').write_text('\n'.join(f'{k}=={v}' for k,v in provenance['packages'].items() if v)+'\n',encoding='utf-8')
-    write_json(staging/'experimento.json',{'schema':1,'label':label,'saved_at':now.isoformat(),
+    write_json(staging/'experimento.json',{'schema':2,'label':label,'saved_at':now.isoformat(),
          'status':'complete','scatter_note':'Hasta 10000 muestras iniciales; resto de métricas usa todos los datos.',
+         'delivery_mode':result.metrics.get('delivery_mode','visualize'),
+         'feedback_model':'ideal_error_free' if result.metrics.get('delivery_mode')=='reliable' else 'none',
          'assumptions':['Sincronización y límites de trama conocidos','Canales ocultos por convenio',
           'Es medio por símbolo de constelación = 1; ruido complejo E|w|²=N0',
           'Pilotos y guardas cuentan como usos; cabeceras/modelos/CRC cuentan en bits de trama',
-          'Bloque no decodificable es borrado; nunca se repara con la fuente original']})
+          'En ARQ, retorno ideal; ACK/NACK y espera cuentan como periodos de símbolo',
+          'CRC y estructura deciden la aceptación; el original sólo calcula métricas',
+          'Bloque no entregado es borrado; nunca se repara con la fuente original']})
     final = base/name
     staging.rename(final)
     return final
@@ -167,7 +193,7 @@ def save_experiment(result, base, label='experimento'):
 def load_experiment(folder):
     folder = Path(folder)
     envelope = json.loads((folder/'configuracion.json').read_text(encoding='utf-8'))
-    if envelope.get('schema')!=1:
+    if envelope.get('schema') not in (1,2):
         raise ValueError('Versión de experimento no admitida')
     meta = json.loads((folder/'fuente.json').read_text(encoding='utf-8'))
     data = (folder/'fuente.bin').read_bytes()

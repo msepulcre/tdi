@@ -22,6 +22,22 @@ class FIRChannel:
         self.rng = np.random.default_rng(np.random.SeedSequence([config.seed,932]))
         self.noise_power = 10**(-config.esn0_db/10) if config.noise_enabled else 0.
 
+    def advance(self, symbol_periods):
+        """Avanza durante retorno/espera sin observar el enlace directo.
+
+        El retorno ACK/NACK es ideal y se contabiliza aparte. El transmisor
+        directo permanece en silencio; su memoria FIR se vacía gradualmente.
+        No se reinician reloj, fading ni generador de ruido entre intentos.
+        """
+        if type(symbol_periods) is not int or symbol_periods < 0:
+            raise ValueError('El avance debe ser un número entero no negativo')
+        memory = len(self.previous)
+        if symbol_periods >= memory:
+            self.previous[:] = 0
+        elif symbol_periods:
+            self.previous = np.r_[self.previous[symbol_periods:],np.zeros(symbol_periods,complex)]
+        self.clock += symbol_periods
+
     def transmit(self, symbols):
         x = np.asarray(symbols,complex)
         combined = np.r_[self.previous,x]

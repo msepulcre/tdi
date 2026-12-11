@@ -26,6 +26,10 @@ class LinkConfig:
     pilot_interval: int = 256
     step: float = .15
     seed: int = 20261211
+    delivery_mode: str = 'visualize'
+    max_retransmissions: int = 2
+    feedback_symbols: int = 16
+    turnaround_symbols: int = 32
 
     def validate(self):
         if type(self.noise_enabled) is not bool:
@@ -34,13 +38,16 @@ class LinkConfig:
                  'coding':('none','hamming','convolutional'),
                  'modulation':('BPSK','QPSK','16-QAM'),
                  'channel':('known_flat','known_multipath','hidden_fixed','hidden_slow','hidden_switch'),
-                 'equalizer':('direct','ls','lms','nlms','wiener_oracle')}
+                 'equalizer':('direct','ls','lms','nlms','wiener_oracle'),
+                 'delivery_mode':('visualize','reliable')}
         for key, choices in enums.items():
             if getattr(self,key) not in choices:
                 raise ValueError(f'{key}: valor no admitido')
         bounds = {'source_block_bytes':(8,1024),'lz_window':(1,65535),'parity_bits':(2,8),
                   'decision_depth':(1,128),'channel_memory':(1,16),'equalizer_length':(1,64),
-                  'pilot_symbols':(8,4096),'pilot_interval':(8,65536),'seed':(0,2**32-1)}
+                  'pilot_symbols':(8,4096),'pilot_interval':(8,65536),'seed':(0,2**32-1),
+                  'max_retransmissions':(0,10),'feedback_symbols':(1,4096),
+                  'turnaround_symbols':(0,4096)}
         for key,(low,high) in bounds.items():
             value = getattr(self,key)
             if type(value) is not int or not low <= value <= high:

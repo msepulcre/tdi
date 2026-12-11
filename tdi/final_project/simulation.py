@@ -1,5 +1,5 @@
-"""Motor de una transmisión. Sin dependencia del GUI ni escritura de resultados."""
-from dataclasses import dataclass
+"""Motor del enlace: visualización de errores o entrega mediante ARQ limitado."""
+from dataclasses import dataclass, field
 from time import perf_counter
 import numpy as np
 from tdi.channel_coding import (hamming_parameters,hamming_encode,hamming_decode,
@@ -23,6 +23,7 @@ class SimulationResult:
     chunks: list
     constellation: np.ndarray
     pilot_errors: np.ndarray
+    attempts: list = field(default_factory=list)
 
 
 def encode_channel(bits, config):
@@ -33,7 +34,7 @@ def encode_channel(bits, config):
         padding = (-len(bits))%k
         return hamming_encode(np.pad(bits,(0,padding)),config.parity_bits),padding
     # D-1 ceros adicionales garantizan N bits de salida bajo el contrato
-    # retardado de la práctica; aportan además memoria final nula si D>=L.
+    # retardado de la práctica; además vacían el registro si D>=L.
     padding = max(config.decision_depth-1,len(config.generators[0])-1)
     return convolutional_encode(np.pad(bits,(0,padding)),config.generators),padding
 
@@ -46,6 +47,38 @@ def decode_channel(bits, length, config):
     return convolutional_decode(bits,config.generators,config.decision_depth)[:length]
 
 
+def _receive_attempt(symbols, config, channel, pilots_rng, weights,
+                     packet, attempt, chunk_offset, sample_budget):
+    """Transmite una copia completa con pilotos nuevos, sin combinar intentos."""
+    hard_parts,chunks,scatter,pilot_errors = [],[],[],[]
+    for start in range(0,len(symbols),config.pilot_interval):
+        symbols_chunk = symbols[start:start+config.pilot_interval]
+        measured = receive_chunk(channel,symbols_chunk,config,pilots_rng,weights)
+        weights = measured['weights']
+        z = measured['equalized']
+        hard_parts.append(demodulate(z,config.modulation))
+        err = measured['pilot_errors']
+        pilot_errors.extend(abs(err)**2)
+        take = min(len(z),sample_budget)
+        if take:
+            scatter.append(np.column_stack([symbols_chunk[:take],measured['received'][:take],z[:take]]))
+            sample_budget -= take
+        row = {'packet':packet,'attempt':attempt,'chunk':chunk_offset+len(chunks),
+               'clock_end':measured['clock_end'],'data_symbols':len(symbols_chunk),
+               'pilot_symbols':measured['pilots'],'guard_symbols':measured['guards'],
+               'channel_uses':measured['uses'],
+               'pilot_mse_training':float(np.nanmean(abs(err)**2)) if np.any(np.isfinite(err)) else None,
+               'diverged':measured['diverged'],
+               'estimated_offset_i':float(measured['estimated_offset'].real),
+               'estimated_offset_q':float(measured['estimated_offset'].imag)}
+        for tap,value in enumerate(measured['estimated_taps']):
+            row[f'estimated_h{tap}_i'] = float(value.real)
+            row[f'estimated_h{tap}_q'] = float(value.imag)
+        chunks.append(row)
+    samples = np.vstack(scatter) if scatter else np.empty((0,3),complex)
+    return np.concatenate(hard_parts),chunks,samples,pilot_errors,weights
+
+
 def simulate(source: Source, config: LinkConfig) -> SimulationResult:
     config.validate()
     started = perf_counter()
@@ -53,91 +86,136 @@ def simulate(source: Source, config: LinkConfig) -> SimulationResult:
     pilots_rng = np.random.default_rng(np.random.SeedSequence([config.seed,933]))
     output = bytearray(len(source.data))
     valid = np.zeros(len(source.data),bool)
-    packets,chunks,scatter,pilot_curves = [],[],[],[]
-    errors_before=bits_before=errors_after=bits_after=uses=pilot_count=guards=wire_bits=0
+    packets,attempts,chunks,scatter,pilot_curves = [],[],[],[],[]
     weights = None
+    sample_count = 0
+    wire_bits_once = 0
+    reliable = config.delivery_mode=='reliable'
+    limit = 1+config.max_retransmissions if reliable else 1
     for packet,offset in enumerate(range(0,len(source.data),config.source_block_bytes)):
         original = source.data[offset:offset+config.source_block_bytes]
         frame = encode_frame(original,config.compression,config.lz_window)
         information = bytes_to_bits(frame)
+        wire_bits_once += len(information)
         coded,code_padding = encode_channel(information,config)
-        # Scrambler conocido tras FEC: blanquea el flujo y se invierte antes de
-        # decodificar. No aporta información del original al receptor.
+        # La misma copia codificada se retransmite. No se reinician canal,
+        # ruido, reloj, pilotos ni ecualizador al volver a intentarlo.
         scrambler_rng = np.random.default_rng(np.random.SeedSequence([config.seed,934,packet]))
         scrambler = scrambler_rng.integers(0,2,len(coded),dtype=np.uint8)
         symbols,mod_padding = modulate(coded ^ scrambler,config.modulation)
-        hard_parts = []
-        packet_uses = 0
-        packet_diverged = False
-        for start in range(0,len(symbols),config.pilot_interval):
-            symbols_chunk = symbols[start:start+config.pilot_interval]
-            measured = receive_chunk(channel,symbols_chunk,config,pilots_rng,weights)
-            weights = measured['weights']
-            z = measured['equalized']
-            hard_parts.append(demodulate(z,config.modulation))
-            err = measured['pilot_errors']
-            pilot_curves.extend(abs(err)**2)
-            if sum(len(s) for s in scatter)<10000:
-                scatter.append(np.column_stack([symbols_chunk,measured['received'],z]))
-            row = {'packet':packet,'chunk':len(chunks),'clock_end':measured['clock_end'],
-                   'data_symbols':len(symbols_chunk),'pilot_symbols':measured['pilots'],
-                   'guard_symbols':measured['guards'],'channel_uses':measured['uses'],
-                   'pilot_mse_training':float(np.nanmean(abs(err)**2)) if np.any(np.isfinite(err)) else None,
-                   'diverged':measured['diverged']}
-            row['estimated_offset_i'] = float(measured['estimated_offset'].real)
-            row['estimated_offset_q'] = float(measured['estimated_offset'].imag)
-            for tap,value in enumerate(measured['estimated_taps']):
-                row[f'estimated_h{tap}_i'] = float(value.real)
-                row[f'estimated_h{tap}_q'] = float(value.imag)
-            chunks.append(row)
-            packet_diverged |= measured['diverged']
-            packet_uses += measured['uses']
-            pilot_count += measured['pilots']
-            guards += measured['guards']
-        decided = np.concatenate(hard_parts)[:len(coded)] ^ scrambler
-        decoded = decode_channel(decided,len(information),config)
-        eb = int(np.count_nonzero(coded!=decided))
-        ea = int(np.count_nonzero(information!=decoded))
-        restored,crc_ok = decode_frame(bits_to_bytes(decoded),config.source_block_bytes)
-        if restored is not None and len(restored)==len(original) and not packet_diverged:
-            output[offset:offset+len(original)] = restored
-            valid[offset:offset+len(original)] = True
-        else:
-            restored = None
-        correct = restored == original
-        packets.append({'packet':packet,'source_offset':offset,'source_bytes':len(original),
-                        'wire_bits':len(information),'coded_bits':len(coded),
-                        'code_padding_bits':code_padding,'modulation_padding_bits':mod_padding,
-                        'errors_before_fec':eb,'errors_after_fec':ea,
-                        'channel_uses':packet_uses,'crc_ok':bool(crc_ok),
-                        'decodable':restored is not None,'exact':correct,'diverged':packet_diverged})
-        errors_before+=eb; bits_before+=len(coded)
-        errors_after+=ea; bits_after+=len(information)
-        uses+=packet_uses; wire_bits+=len(information)
+        packet_attempts = []
+        packet_clock_start = channel.clock
+        for attempt in range(1,limit+1):
+            clock_start = channel.clock
+            hard,new_chunks,samples,pilot_errors,weights = _receive_attempt(
+                symbols,config,channel,pilots_rng,weights,packet,attempt,len(chunks),10000-sample_count)
+            chunks.extend(new_chunks)
+            if len(samples):
+                scatter.append(samples)
+                sample_count += len(samples)
+            pilot_curves.extend(pilot_errors)
+            decided = hard[:len(coded)] ^ scrambler
+            decoded = decode_channel(decided,len(information),config)
+            eb = int(np.count_nonzero(coded!=decided))
+            ea = int(np.count_nonzero(information!=decoded))
+            restored,crc_ok = decode_frame(bits_to_bytes(decoded),config.source_block_bytes)
+            diverged = any(c['diverged'] for c in new_chunks)
+            decodable = restored is not None and len(restored)==len(original) and not diverged
+            # Esta decisión sólo usa información del receptor. La comparación
+            # con el original, más abajo, pertenece exclusivamente al evaluador.
+            accepted = decodable and bool(crc_ok)
+            delivered = accepted if reliable else decodable
+            forward_end = channel.clock
+            feedback = config.feedback_symbols if reliable else 0
+            turnaround = config.turnaround_symbols if reliable else 0
+            channel.advance(feedback+turnaround)
+            payload_exact = decodable and restored==original
+            row = {'packet':packet,'attempt':attempt,'source_bytes':len(original),
+                   'wire_bits':len(information),'coded_bits':len(coded),
+                   'code_padding_bits':code_padding,'modulation_padding_bits':mod_padding,
+                   'errors_before_fec':eb,'errors_after_fec':ea,
+                   'forward_channel_uses':forward_end-clock_start,
+                   'feedback_channel_uses':feedback,'turnaround_channel_uses':turnaround,
+                   'channel_uses':channel.clock-clock_start,
+                   'clock_start':clock_start,'clock_forward_end':forward_end,'clock_end':channel.clock,
+                   'crc_ok':bool(crc_ok),'decodable':bool(decodable),
+                   'receiver_accepted':bool(accepted),'delivered':bool(delivered),
+                   'payload_exact':bool(payload_exact),'exact':bool(delivered and payload_exact),
+                   'feedback':('ACK' if accepted else 'NACK') if reliable else 'none',
+                   'diverged':bool(diverged)}
+            attempts.append(row)
+            packet_attempts.append(row)
+            if delivered:
+                output[offset:offset+len(original)] = restored
+                valid[offset:offset+len(original)] = True
+            if not reliable or accepted:
+                break
+        final = packet_attempts[-1]
+        summed_fields = ('wire_bits','coded_bits','code_padding_bits','modulation_padding_bits',
+                         'errors_before_fec','errors_after_fec','forward_channel_uses',
+                         'feedback_channel_uses','turnaround_channel_uses','channel_uses')
+        summary = {key:sum(a[key] for a in packet_attempts) for key in summed_fields}
+        summary.update({'packet':packet,'source_offset':offset,'source_bytes':len(original),
+                        'attempts':len(packet_attempts),'retransmissions':len(packet_attempts)-1,
+                        'clock_start':packet_clock_start,'clock_end':channel.clock,
+                        'latency_symbols':channel.clock-packet_clock_start,
+                        'first_attempt_exact':packet_attempts[0]['exact'],
+                        'crc_ok':final['crc_ok'],'decodable':final['decodable'],
+                        'receiver_accepted':final['receiver_accepted'],'delivered':final['delivered'],
+                        'exact':final['exact'],'exhausted':bool(reliable and not final['receiver_accepted']),
+                        'diverged':any(a['diverged'] for a in packet_attempts)})
+        packets.append(summary)
     reference = np.frombuffer(source.data,dtype=np.uint8)
     reconstructed = np.frombuffer(bytes(output),dtype=np.uint8)
     known_errors = np.unpackbits(reference[valid]^reconstructed[valid]).sum() if np.any(valid) else 0
     exact_bytes = (reference==reconstructed)&valid
     exact_packets = sum(row['exact'] for row in packets)
-    metrics = {'source_bytes':len(source.data),'packets':len(packets),
+    errors_before = sum(a['errors_before_fec'] for a in attempts)
+    errors_after = sum(a['errors_after_fec'] for a in attempts)
+    bits_before = sum(a['coded_bits'] for a in attempts)
+    bits_after = sum(a['wire_bits'] for a in attempts)
+    uses = channel.clock
+    metrics = {'source_bytes':len(source.data),'packets':len(packets),'delivery_mode':config.delivery_mode,
+               'transmission_attempts':len(attempts),'retransmissions':len(attempts)-len(packets),
+               'ack_messages':sum(a['feedback']=='ACK' for a in attempts),
+               'nack_messages':sum(a['feedback']=='NACK' for a in attempts),
+               'accepted_packets':sum(p['receiver_accepted'] for p in packets),
+               'delivered_packets':sum(p['delivered'] for p in packets),
+               'exhausted_packets':sum(p['exhausted'] for p in packets),
+               'accepted_corrupt_packets':sum(p['receiver_accepted'] and not p['exact'] for p in packets),
                'errors_before_fec':errors_before,'bits_before_fec':bits_before,
                'ber_before_fec':errors_before/bits_before,
                'errors_after_fec':errors_after,'bits_after_fec':bits_after,
                'ber_after_fec':errors_after/bits_after,
+               'first_attempt_packet_error_rate':1-sum(p['first_attempt_exact'] for p in packets)/len(packets),
                'packet_error_rate':1-exact_packets/len(packets),
+               'attempt_payload_error_rate':1-sum(a['payload_exact'] for a in attempts)/len(attempts),
                'undecodable_packets':sum(not p['decodable'] for p in packets),
                'crc_failed_packets':sum(not p['crc_ok'] for p in packets),
+               'crc_failed_attempts':sum(not a['crc_ok'] for a in attempts),
                'diverged_chunks':sum(c['diverged'] for c in chunks),
                'exact_reconstruction':bool(np.all(exact_bytes)),
                'valid_bytes':int(valid.sum()),'exact_bytes':int(exact_bytes.sum()),
                'byte_error_or_erasure_rate':float(1-exact_bytes.mean()),
                'source_ber_on_decodable_blocks':float(known_errors/(8*valid.sum())) if np.any(valid) else None,
-               'channel_uses':uses,'pilot_symbols':pilot_count,'guard_symbols':guards,
-               'wire_bits_including_metadata':wire_bits,
-               'net_source_ratio':wire_bits/(8*len(source.data)),
+               'channel_uses':uses,'forward_channel_uses':sum(a['forward_channel_uses'] for a in attempts),
+               'feedback_channel_uses':sum(a['feedback_channel_uses'] for a in attempts),
+               'turnaround_channel_uses':sum(a['turnaround_channel_uses'] for a in attempts),
+               'pilot_symbols':sum(c['pilot_symbols'] for c in chunks),
+               'guard_symbols':sum(c['guard_symbols'] for c in chunks),
+               'wire_bits_first_transmission':wire_bits_once,
+               'wire_bits_including_metadata':bits_after,
+               'net_source_ratio':wire_bits_once/(8*len(source.data)),
+               'mean_packet_latency_symbols':float(np.mean([p['latency_symbols'] for p in packets])),
+               'max_packet_latency_symbols':max(p['latency_symbols'] for p in packets),
+               'mean_attempts_per_packet':len(attempts)/len(packets),
                'goodput_exact_blocks_bits_per_use':8*sum(p['source_bytes'] for p in packets if p['exact'])/uses,
                'image_mse_on_decodable_pixels':float(np.mean((reference[valid].astype(float)-reconstructed[valid])**2))
                     if source.kind=='image' and np.any(valid) else None,
                'seconds':perf_counter()-started}
+    # Nombres nuevos precisan el denominador en ARQ. Se conservan los nombres
+    # históricos para no romper los análisis CSV de la primera versión.
+    metrics['source_ber_on_delivered_blocks'] = metrics['source_ber_on_decodable_blocks']
+    metrics['image_mse_on_delivered_pixels'] = metrics['image_mse_on_decodable_pixels']
     return SimulationResult(config,source,bytes(output),valid,metrics,packets,chunks,
-                            np.vstack(scatter)[:10000] if scatter else np.empty((0,3)),np.asarray(pilot_curves))
+                            np.vstack(scatter) if scatter else np.empty((0,3)),np.asarray(pilot_curves),attempts)
