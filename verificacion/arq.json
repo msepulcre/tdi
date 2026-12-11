@@ -1,0 +1,40 @@
+{
+  "scope": "Entrega fiable con CRC, ARQ stop-and-wait limitado y retorno ideal con coste",
+  "pytest_passed": 179,
+  "pytest_seconds_observed": 38.79,
+  "checks": [
+    "36 combinaciones sin ruido de compresión, FEC y modulación con aceptación CRC",
+    "Reintento tras CRC incorrecto aunque el payload coincida con el original",
+    "Rechazo al agotar el presupuesto y cero goodput aunque el original contenga ceros",
+    "Aceptación de una trama alternativa válida sin consultar el original",
+    "Continuidad del canal, del ruido, del reloj y de los pesos entre intentos",
+    "Contabilidad por intento y paquete, sin duplicar bytes originales",
+    "Retorno y espera incluidos en goodput, reloj y latencia",
+    "Exportación de intentos.csv y carga compatible con esquemas 1 y 2",
+    "AppTest configura, transmite, guarda y recarga el modo fiable",
+    "Navegador: controles, transmisión y métricas de coste/latencia visibles"
+  ],
+  "comparison": {
+    "command": "python -m experiments.comparar_entrega --trials 3 --esn0-db 7 --demo text",
+    "source_bytes_per_trial": 712,
+    "channel": "known_flat",
+    "modulation": "QPSK",
+    "coding": "hamming",
+    "esn0_db": 7.0,
+    "seed_trials": 3,
+    "packets_per_setting": 36,
+    "means": [
+      {"setting": "ARQ 0", "packet_error_rate": 0.5277777777777778, "mean_packet_latency_symbols": 766.3333333333334, "goodput_bits_per_use": 0.26678265912715676},
+      {"setting": "ARQ 1", "packet_error_rate": 0.25, "mean_packet_latency_symbols": 1268.361111111111, "goodput_bits_per_use": 0.28981064961860903},
+      {"setting": "ARQ 3", "packet_error_rate": 0.02777777777777779, "mean_packet_latency_symbols": 1349.1666666666667, "goodput_bits_per_use": 0.34496448118900785}
+    ],
+    "note": "Medias descriptivas de tres semillas; no garantizan monotonicidad ni rendimiento en otros canales. Reintentar cambia las realizaciones de ruido de los paquetes posteriores."
+  },
+  "limitations": [
+    "ACK/NACK ideal: no se simula su forma de onda ni pérdidas",
+    "Límite de intentos: no se garantiza la entrega completa",
+    "CRC no prueba exactitud absoluta; la exactitud se calcula por separado en el evaluador",
+    "Sin combinación de muestras entre intentos y sin colas de otros flujos",
+    "Se mantienen los supuestos de sincronización y límites de trama conocidos"
+  ]
+}

@@ -28,11 +28,16 @@ Seleccionar fuente, compresión, código, modulación, canal y receptor; pulsar
 errores, fiabilidad y rendimiento útil. El botón **Guardar experimento con CSV
 y gráficas** conserva el ensayo completo en una carpeta nueva.
 
+El modo de entrega permite visualizar daños en un solo envío o usar CRC con
+retransmisiones limitadas. El retorno ACK/NACK se modela ideal, con duración y
+espera configurables que cuentan en el rendimiento y la latencia.
+
 También puede ejecutarse el mismo motor sin interfaz:
 
 ```text
 python -m experiments.proyecto_final --demo text --label primera_prueba
 python -m experiments.proyecto_final --demo image --label imagen
+python -m experiments.proyecto_final --demo text --delivery-mode reliable --max-retransmissions 3 --label entrega_fiable
 ```
 
 Consultar [PROYECTO_FINAL.md](PROYECTO_FINAL.md) para configuraciones, exportación,

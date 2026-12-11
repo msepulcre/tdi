@@ -13,8 +13,8 @@
   añadir variación temporal.
 - Motor Python independiente del GUI local. Cada ejecución se conserva con
   configuración, fuente, semillas, revisión del código, CSV, figuras y reconstrucción.
-- Mostrar errores y bloques irrecuperables. Las retransmisiones limitadas serán
-  una ampliación posterior al modo de una sola transmisión.
+- Mostrar errores y bloques irrecuperables; ofrecer también CRC con
+  retransmisiones limitadas y coste de retorno/espera.
 
 ## Orden de desarrollo
 
@@ -48,6 +48,14 @@ Las prácticas vigentes 3 y 4 usan `estimation.py`, `channel_equalization.py`,
 ## Estado de esta primera implementación
 
 Completados los ocho pasos para el modo de una sola transmisión: motor,
-exportación, GUI local, canales didácticos y pruebas. CRC detecta daños; aún no
-se implementan retransmisiones. Los perfiles normalizados de radio, adquisición
+exportación, GUI local, canales didácticos y pruebas. Los perfiles normalizados de radio, adquisición
 de trama y decisiones blandas de QAM quedan fuera de esta primera versión.
+
+## Segunda fase: entrega fiable
+
+Implementados ARQ stop-and-wait con límite configurable, aceptación por CRC y
+estructura, retorno ideal con coste, latencia y estado temporal continuo.
+CSV por intento, gráfica de coste/entrega y controles del GUI. Se mantiene la
+carga de configuraciones de esquema 1 y el modo de visualizar errores.
+Las pruebas incluyen rechazo aunque el payload coincida con el original, fin
+de presupuesto, ausencia de oráculo, continuidad del ruido y contabilidad.

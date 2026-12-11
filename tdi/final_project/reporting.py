@@ -108,7 +108,8 @@ def figures(result):
 def code_provenance(root, destination):
     package = root/'tdi'
     files = list(package.rglob('*.py'))
-    files += [root/name for name in ('app_proyecto_final.py','experiments/proyecto_final.py') if (root/name).exists()]
+    files += [root/name for name in ('app_proyecto_final.py','experiments/proyecto_final.py',
+                                    'experiments/comparar_entrega.py') if (root/name).exists()]
     hashes = {}
     for path in files:
         relative = path.relative_to(root)

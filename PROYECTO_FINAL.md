@@ -32,11 +32,44 @@ literales y referencias, sin una segunda etapa de Huffman. Las longitudes reales
 de todos estos datos cuentan en el rendimiento. Es posible que no compriman.
 
 Un bloque que no se puede descomprimir se considera borrado: '?' en texto y gris
-128 en imagen. Se conserva su posición y longitud. `bytes_decodificables.npy` y
+128 en imagen. Se conserva su posición y longitud. `bytes_entregados.npy` y
 `bloques_perdidos.png` distinguen esos marcadores de información recibida.
 Un CRC incorrecto se registra, pero el modo de visualización intenta descomprimir
-y mostrar los datos dañados si su estructura lo permite. No hay retransmisiones
-en esta versión; tampoco se sustituye información dañada por el original.
+y mostrar los datos dañados si su estructura lo permite. Nunca se sustituye
+información dañada por el original.
+
+## Entrega fiable y retransmisiones
+
+Hay dos modos, configurables tanto en el panel como en consola:
+
+- **Visualizar errores** (predeterminado): un intento por paquete; se muestra lo
+  que se puede descomprimir, aunque falle el CRC. No consume retorno ni espera.
+- **Entrega con CRC y retransmisiones**: stop-and-wait ARQ. Se acepta un paquete
+  sólo si su CRC y su estructura son válidos y el receptor no ha divergido. Si
+  falla, se vuelve a enviar la misma trama completa, con entrenamiento nuevo.
+
+`max_retransmissions=2` permite un primer envío y hasta dos retransmisiones: como
+máximo tres intentos por paquete. Cero permite un solo intento con validación
+CRC. Si se agota el límite, el destino conserva un borrado en esa posición,
+incluso si el decodificador produjo bytes que el CRC rechazó.
+
+El transmisor recibe **ACK/NACK ideal, sin errores ni pérdidas**. No se simula su
+forma de onda ni un código de retorno; se reserva una duración configurable de
+`feedback_symbols` periodos de símbolo por respuesta. `turnaround_symbols`
+añade la espera de retorno/procesamiento. Ambos se cobran tras cada intento,
+incluido el ACK final o el último NACK antes de abandonar. Se usa una escala
+común de periodos de símbolo para el enlace directo y el retorno.
+
+El reloj del canal avanza también durante el retorno y la espera. La memoria
+del enlace directo evoluciona con el transmisor en silencio. Canal, ruido,
+pilotos y pesos adaptativos no se reinician al retransmitir. Cada copia se
+decodifica por separado; no hay combinación de señales entre intentos.
+
+La aceptación y las decisiones de repetir **no consultan el original**. Éste
+sólo está disponible al evaluador para calcular métricas. Un CRC válido no
+demuestra exactitud absoluta: un error no detectado se aceptaría y el evaluador
+lo registraría en `accepted_corrupt_packets`. El modo fiable con un límite de
+intentos tampoco garantiza recuperar toda la fuente.
 
 ## Modulación y contabilidad
 
@@ -69,6 +102,8 @@ implementación de un estándar vehicular o satelital ni un sistema de RF comple
 
 El reloj cuenta también pilotos y guardas. El estado del canal persiste entre
 llamadas; las guardas separan los bloques para las memorias contempladas.
+En ARQ también cuentan el retorno y la espera; el escenario variable sigue
+evolucionando durante esos intervalos.
 Los ocultos son **ocultos por convenio**, puesto que el código completo se entrega.
 No se muestran los taps verdaderos en el panel o en los resultados del receptor.
 
@@ -103,13 +138,15 @@ Cada guardado crea una carpeta nueva bajo `resultados/proyecto_final/`:
 | `configuracion.json` | Todos los parámetros de la ejecución |
 | `fuente.json`, `fuente.bin` | Metadatos, dimensiones, SHA256 y fuente exacta |
 | `metricas.json`, `metricas.csv` | Métricas globales y sus denominadores |
-| `paquetes.csv` | Errores, relleno, CRC, decodificabilidad y coste por paquete |
-| `entrenamiento.csv` | Coste, MSE y parámetros estimados por entrenamiento |
+| `paquetes.csv` | Resultado final, intentos, coste total y latencia por paquete |
+| `intentos.csv` | CRC, ACK/NACK, errores, reloj y coste de cada intento |
+| `entrenamiento.csv` | Paquete/intento, coste, MSE y parámetros estimados por entrenamiento |
 | `constelacion.csv` | Hasta 10000 muestras iniciales TX/RX/ecualizadas |
 | `pilotos.csv` | Errores cuadrados de entrenamiento, sin suavizar |
 | `*.png`, `*.pdf` | Figuras; el suavizado usa una media móvil de hasta 32 muestras |
 | `original.txt`, `recibido.txt` o imágenes | Visualización de fuente y destino |
-| `recibido.bin`, máscara de validez | Datos reconstruidos y bloques decodificables |
+| `recibido.bin`, `bytes_entregados.npy` | Datos y máscara de bytes entregados al destino |
+| `entrega.png`, `entrega.pdf` | Intentos por paquete y coste de datos/pilotos/guardas/retorno/espera |
 | `codigo/`, `entorno.json` | Instantánea del código, hashes, commit y versiones |
 | `experimento.json` | Estado completo, fecha, etiqueta y supuestos |
 
@@ -130,17 +167,61 @@ y `--output carpeta`. `--config` acepta el JSON exportado o directamente los
 campos de configuración. Fuera del GUI puede usarse la instantánea de `codigo/`
 con las versiones indicadas en el ensayo para conservar el comportamiento antiguo.
 
+Ejemplo de entrega con hasta tres retransmisiones por paquete:
+
+```text
+python -m experiments.proyecto_final --demo text --delivery-mode reliable --max-retransmissions 3 --feedback-symbols 16 --turnaround-symbols 32 --label arq
+```
+
+Los cuatro argumentos de entrega sobrescriben únicamente esos campos si se
+proporcionan junto con un experimento cargado o un JSON. Las exportaciones nuevas
+usan esquema 2. Se siguen cargando los ensayos del esquema 1: los campos ausentes
+se completan con el modo de visualización y sus valores predeterminados.
+Para reproducir exactamente una versión antigua, usar su instantánea de código.
+
+Para un ejemplo comparativo reproducible con tres semillas:
+
+```text
+python -m experiments.comparar_entrega --trials 3 --esn0-db 7 --demo text
+```
+
+Guarda los ensayos individuales en el historial y un resumen CSV/PNG/PDF bajo
+`resultados/proyecto_final/comparaciones/`. Compara visualización y ARQ con 0,
+1 y 3 retransmisiones. Utiliza un enlace plano, QPSK y Hamming. Las medias son
+descriptivas; deben repetirse en otros canales y condiciones antes de generalizar.
+
 ## Interpretación de métricas
 
-- BER antes/después de FEC: bits incorrectos y total comparado en el evaluador.
-- Error de paquete: bloque original no recuperado exactamente, con independencia
-  de si el CRC detectó el fallo.
+- BER antes/después de FEC: bits incorrectos y total comparado en el evaluador,
+  acumulados sobre **todos los intentos**, incluidos los fallidos.
+- Error de paquete: bloque original no entregado exactamente al acabar. Leer
+  junto con `first_attempt_packet_error_rate`, que mide el resultado inicial.
 - Goodput: bits originales de bloques exactamente recuperados / usos totales.
-- Ratio neto de fuente: bits de trama, incluidos modelos/cabeceras/CRC, divididos
-  por bits originales; mayor que uno significa expansión.
-- BER de fuente y MSE de imagen condicionados a bloques decodificables: leerlos
+- Ratio neto de fuente: bits de trama **del primer envío**, incluidos modelos,
+  cabeceras y CRC, divididos por bits originales; mayor que uno es expansión.
+  No cambia por repetir. `wire_bits_including_metadata` sí acumula los reenvíos.
+- BER de fuente y MSE de imagen condicionados a bloques entregados: leerlos
   junto con la tasa de borrados para evitar el sesgo de ignorar bloques perdidos.
 - Reconstrucción exacta: exige todos los bytes correctos y ningún borrado.
+- Retransmisiones: intentos totales menos número de paquetes originales.
+- Latencia por paquete: periodos de símbolo desde su primer envío hasta que se
+  recibe el ACK final o se abandona. Incluye pilotos, guardas, todos los intentos,
+  respuestas y esperas. No modela colas de otros flujos.
+
+En modo fiable, la contabilidad cumple:
+
+`channel_uses = forward_channel_uses + feedback_channel_uses + turnaround_channel_uses`.
+
+El enlace directo incluye datos, pilotos y guardas de todos los intentos. El
+goodput divide por ese total completo y cuenta cada bloque útil sólo una vez.
+`paquetes.csv` agrega errores/costes de sus intentos, pero conserva un único
+resultado final. `intentos.csv` permite inspeccionar cada NACK y su reenvío.
+
+Por compatibilidad se conservan `bytes_decodificables.npy`,
+`source_ber_on_decodable_blocks` e `image_mse_on_decodable_pixels`. Son alias de
+la máscara/métricas de **entrega**; en ARQ un bloque decodificable pero rechazado
+por CRC no forma parte del denominador. Los nombres nuevos son
+`source_ber_on_delivered_blocks` e `image_mse_on_delivered_pixels`.
 
 Cero errores observados no demuestra probabilidad de error nula. Los CSV conservan
 los recuentos para justificar la muestra y repetir con otras semillas.
@@ -152,5 +233,7 @@ los recuentos para justificar la muestra y repetir con otras semillas.
 3. Comparar modulaciones y protección a igual Es/N0 y ritmo de símbolos.
 4. Sondear el canal oculto fijo y justificar memoria, longitud y retardo.
 5. Explorar el coste de pilotos y el seguimiento en los canales variables.
-6. Guardar evidencia, repetir con otras semillas y defender una configuración
+6. Elegir un límite de retransmisiones valorando entrega, latencia y goodput;
+   aumentar el coste de retorno y explicar cuándo deja de compensar.
+7. Guardar evidencia, repetir con otras semillas y defender una configuración
    recomendada, otra descartada y los límites de las conclusiones.
