@@ -112,3 +112,15 @@ def convolutional_decode_soft(values, generators, decision_depth, quant_level):
     if np.any((received < 0) | (received > maximum)):
         raise ValueError('Niveles blandos fuera del rango de cuantificación')
     return _decode(received/maximum, generators, decision_depth, False)
+
+
+def convolutional_decode_llr(values, generators, decision_depth):
+    """Viterbi de métricas de bit LLR=log P(1)/P(0).
+
+    v=(1+LLR)/2 hace c(bit0)-c(bit1)=LLR con la métrica cuadrática existente.
+    El término común por observación no afecta al camino óptimo.
+    """
+    llr = np.asarray(values,dtype=float)
+    if llr.ndim!=1 or not np.all(np.isfinite(llr)):
+        raise ValueError('LLR debe ser un vector finito')
+    return _decode((1+np.clip(llr,-50,50))/2,generators,decision_depth,False)

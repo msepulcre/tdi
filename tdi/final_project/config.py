@@ -30,16 +30,25 @@ class LinkConfig:
     max_retransmissions: int = 2
     feedback_symbols: int = 16
     turnaround_symbols: int = 32
+    decoder_decision: str = 'hard'
+    calibration_symbols: int = 32
+    interleaver_rows: int = 1
+    symbol_period_ns: float = 250.
+    doppler_hz: float = 70.
+    channel_estimator: str = 'ls'
+    estimation_regularization: float = .1
 
     def validate(self):
         if type(self.noise_enabled) is not bool:
             raise ValueError('noise_enabled debe ser booleano')
         enums = {'compression':('none','huffman','arithmetic','lz77'),
-                 'coding':('none','hamming','convolutional'),
+                 'coding':('none','hamming','secded','convolutional'),
                  'modulation':('BPSK','QPSK','16-QAM'),
-                 'channel':('known_flat','known_multipath','hidden_fixed','hidden_slow','hidden_switch'),
-                 'equalizer':('direct','ls','lms','nlms','wiener_oracle'),
-                 'delivery_mode':('visualize','reliable')}
+                 'channel':('known_flat','known_multipath','hidden_fixed','hidden_slow','hidden_switch',
+                            'profile_epa','profile_eva','profile_eva_mobile','hidden_profile'),
+                 'equalizer':('direct','ls','lms','nlms','estimated_mmse','wiener_oracle'),
+                 'channel_estimator':('ls','ridge'),
+                 'delivery_mode':('visualize','reliable'),'decoder_decision':('hard','soft')}
         for key, choices in enums.items():
             if getattr(self,key) not in choices:
                 raise ValueError(f'{key}: valor no admitido')
@@ -47,7 +56,8 @@ class LinkConfig:
                   'decision_depth':(1,128),'channel_memory':(1,16),'equalizer_length':(1,64),
                   'pilot_symbols':(8,4096),'pilot_interval':(8,65536),'seed':(0,2**32-1),
                   'max_retransmissions':(0,10),'feedback_symbols':(1,4096),
-                  'turnaround_symbols':(0,4096)}
+                  'turnaround_symbols':(0,4096),'calibration_symbols':(8,512),
+                  'interleaver_rows':(1,64)}
         for key,(low,high) in bounds.items():
             value = getattr(self,key)
             if type(value) is not int or not low <= value <= high:
@@ -60,6 +70,19 @@ class LinkConfig:
             raise ValueError('Es/N0 debe estar entre -20 y 80 dB')
         if not math.isfinite(self.step) or not 0 < self.step < 2:
             raise ValueError('Paso fuera de (0,2)')
+        if not math.isfinite(self.symbol_period_ns) or not 200 <= self.symbol_period_ns <= 2000:
+            raise ValueError('El periodo de símbolo debe estar entre 200 y 2000 ns')
+        if not math.isfinite(self.doppler_hz) or not 0 <= self.doppler_hz <= 1000:
+            raise ValueError('Doppler fuera de [0,1000] Hz')
+        if not math.isfinite(self.estimation_regularization) or not 0<=self.estimation_regularization<=10000:
+            raise ValueError('Regularización de estimación fuera de [0,10000]')
+        if self.decoder_decision=='soft':
+            if self.coding!='convolutional':
+                raise ValueError('La decisión blanda requiere código convolucional')
+            m = self.equalizer_length
+            available = self.pilot_symbols-self.calibration_symbols-(m-1)-max(m-1,self.delay,self.channel_memory-1)
+            if available <= max(m,self.channel_memory+1)+2:
+                raise ValueError('Faltan pilotos independientes para ajustar y calibrar la decisión blanda')
         if len(self.generators) != 2 or not all(isinstance(g,str) and 2 <= len(g) <= 10
                and g[0]=='1' and not set(g)-{'0','1'} for g in self.generators) or len(self.generators[0]) != len(self.generators[1]):
             raise ValueError('Generadores convolucionales inválidos')
@@ -69,8 +92,8 @@ class LinkConfig:
             raise ValueError('El canal no puede ser nulo')
         if len(self.offset)!=2 or not all(math.isfinite(v) for v in self.offset):
             raise ValueError('offset debe ser un par [I,Q] finito')
-        if self.equalizer == 'wiener_oracle' and self.channel.startswith('hidden'):
-            raise ValueError('El receptor ideal no está disponible en los canales ocultos')
+        if self.equalizer == 'wiener_oracle' and (self.channel.startswith('hidden') or self.channel=='profile_eva_mobile'):
+            raise ValueError('La referencia Wiener sólo está disponible para canales conocidos fijos')
         return self
 
     def to_dict(self):

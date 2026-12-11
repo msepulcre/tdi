@@ -1,5 +1,6 @@
 """Constelaciones Gray de energía media unitaria y decisor euclídeo."""
 import numpy as np
+from scipy.special import logsumexp
 from tdi.digital_link import _binary_vector
 
 
@@ -35,3 +36,33 @@ def demodulate(samples, name):
     points,labels = constellation(name)
     indices = np.argmin(abs(z[:,None]-points[None,:])**2,axis=1)
     return labels[indices].ravel()
+
+
+def bit_llr(samples, name, noise_power, gain=1., offset=0.):
+    """Log P(bit=1|z)/P(bit=0|z), constelación equiprobable y AWGN complejo.
+
+    noise_power=E|w|², no la varianza por componente. Para un ecualizador
+    real la aproximación gaussiana se calibra en pilotos reservados.
+    """
+    z = np.asarray(samples,complex)
+    if z.ndim!=1 or not np.all(np.isfinite(z)) or not np.isfinite(gain) or not np.isfinite(offset):
+        raise ValueError('Muestras o calibración no finitas')
+    if not np.isfinite(noise_power) or noise_power<=0 or abs(gain)<1e-12:
+        raise ValueError('Se requiere potencia de ruido positiva y ganancia no nula')
+    points,labels = constellation(name)
+    likelihood = -abs(z[:,None]-offset-gain*points[None,:])**2/noise_power
+    values = np.column_stack([logsumexp(likelihood[:,labels[:,b]==1],axis=1)-
+                              logsumexp(likelihood[:,labels[:,b]==0],axis=1)
+                              for b in range(labels.shape[1])])
+    return np.clip(values,-50.,50.).ravel()
+
+
+def interleaver_permutation(length, rows):
+    """Lee por columnas una matriz de bits por filas, sin transmitir relleno."""
+    if type(length) is not int or length<1 or type(rows) is not int or rows<1:
+        raise ValueError('Longitud y filas deben ser enteros positivos')
+    columns = (length+rows-1)//rows
+    matrix = np.full(rows*columns,-1,dtype=int)
+    matrix[:length] = np.arange(length)
+    perm = matrix.reshape(rows,columns).T.ravel()
+    return perm[perm>=0]

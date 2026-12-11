@@ -109,7 +109,7 @@ def code_provenance(root, destination):
     package = root/'tdi'
     files = list(package.rglob('*.py'))
     files += [root/name for name in ('app_proyecto_final.py','experiments/proyecto_final.py',
-                                    'experiments/comparar_entrega.py') if (root/name).exists()]
+                                    'experiments/comparar_entrega.py','experiments/evaluar_diseno.py') if (root/name).exists()]
     hashes = {}
     for path in files:
         relative = path.relative_to(root)
@@ -143,7 +143,8 @@ def save_experiment(result, base, label='experimento'):
     name = f'{now:%Y%m%d_%H%M%S}_{safe_label}_{uuid4().hex[:6]}'
     staging = Path(tempfile.mkdtemp(prefix='.pendiente_',dir=base))
     # Si hay una interrupción queda la carpeta .pendiente_, identificable como incompleta.
-    write_json(staging/'configuracion.json',{'schema':2,'config':result.config.to_dict()})
+    write_json(staging/'configuracion.json',{'schema':3,'config':result.config.to_dict()})
+    write_json(staging/'canal.json',getattr(result,'channel_metadata',{}))
     write_json(staging/'fuente.json',result.source.metadata())
     (staging/'fuente.bin').write_bytes(result.source.data)
     (staging/'recibido.bin').write_bytes(result.reconstructed)
@@ -176,7 +177,7 @@ def save_experiment(result, base, label='experimento'):
     provenance = code_provenance(root,staging/'codigo')
     write_json(staging/'entorno.json',provenance)
     (staging/'requirements-ejecucion.txt').write_text('\n'.join(f'{k}=={v}' for k,v in provenance['packages'].items() if v)+'\n',encoding='utf-8')
-    write_json(staging/'experimento.json',{'schema':2,'label':label,'saved_at':now.isoformat(),
+    write_json(staging/'experimento.json',{'schema':3,'label':label,'saved_at':now.isoformat(),
          'status':'complete','scatter_note':'Hasta 10000 muestras iniciales; resto de métricas usa todos los datos.',
          'delivery_mode':result.metrics.get('delivery_mode','visualize'),
          'feedback_model':'ideal_error_free' if result.metrics.get('delivery_mode')=='reliable' else 'none',
@@ -194,7 +195,7 @@ def save_experiment(result, base, label='experimento'):
 def load_experiment(folder):
     folder = Path(folder)
     envelope = json.loads((folder/'configuracion.json').read_text(encoding='utf-8'))
-    if envelope.get('schema') not in (1,2):
+    if envelope.get('schema') not in (1,2,3):
         raise ValueError('Versión de experimento no admitida')
     meta = json.loads((folder/'fuente.json').read_text(encoding='utf-8'))
     data = (folder/'fuente.bin').read_bytes()
