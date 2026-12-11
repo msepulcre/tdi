@@ -52,8 +52,8 @@ identifica los módulos vigentes y los borradores conservados.
 - `resultados/proyecto_final/`: ensayos personales, excluidos de Git.
 - `verificacion/`: mediciones de referencia de esta implementación.
 
-Fuente: sin compresión, Huffman, aritmética y LZ77. Canal: sin FEC, Hamming y
-convolucional. Modulaciones: BPSK, QPSK y 16-QAM. Las funciones FIR compartidas
+Fuente: sin compresión, Huffman, aritmética y LZ77. Canal: sin FEC, Hamming,
+SECDED y convolucional. Modulaciones: BPSK, QPSK y 16-QAM. Las funciones FIR compartidas
 admiten señales reales/complejas y mantienen las llamadas de las prácticas.
 Los decisores DFE/MLSE originales siguen siendo específicos de BPSK.
 
@@ -61,3 +61,16 @@ Viterbi usa una implementación NumPy propia, con oráculos independientes y
 FECConv como referencia. `python -m experiments.benchmark_viterbi` permite medir
 el rendimiento en cada ordenador. Se conserva `scikit-dsp-comm` para Hamming,
 perforado en la práctica y comprobaciones de referencia.
+
+## Ampliaciones del laboratorio
+
+- Viterbi blando mediante LLR, calibrado con pilotos reservados.
+- Entrelazado por bloques y Hamming extendido SECDED.
+- Estimación LS o regularizada y MMSE basado en el canal estimado.
+- Perfiles EPA/EVA publicados y adaptados a una rejilla de símbolos; variante móvil
+  con Doppler por trayecto y escenario oculto extendido.
+- Evaluación de objetivos con varias semillas, guardando cada ensayo completo.
+- Panel apaisado por pestañas: configurar, destino, diagnóstico, ensayos y evaluación.
+
+[GUIA_ALUMNADO_PROYECTO.md](GUIA_ALUMNADO_PROYECTO.md) propone las misiones,
+evidencias para el informe y cuestiones para la defensa oral.

@@ -1,0 +1,47 @@
+{
+  "scope": "Cierre del laboratorio extremo a extremo, opciones de diseño, panel apaisado y guía del alumnado",
+  "pytest_command": ".venv/Scripts/python.exe -m pytest -q",
+  "pytest_passed": 226,
+  "pytest_seconds_observed": 28.21,
+  "checks": [
+    "LLR de BPSK y QPSK frente a expresiones analíticas; QAM frente a sumas directas de probabilidades",
+    "Viterbi blando frente a enumeración de secuencias cortas y comparación con decisión dura bajo ruido",
+    "SECDED: todas las palabras de cuatro bits, errores simples y dobles, y distancia mínima cuatro",
+    "Entrelazado sin relleno transmitido: biyección y cadena con FEC, modulación y ARQ",
+    "Pilotos de calibración reservados: no entrenan el ecualizador",
+    "Estimación LS y regularizada, y MMSE construido sin consultar el canal oculto",
+    "Perfiles EPA/EVA: parámetros publicados, discretización, continuidad temporal y ocultación de metadatos",
+    "Objetivos por varias semillas, estadísticas y exportación completa de cada ensayo",
+    "AppTest: aplicar preajustes actualiza los widgets, transmitir, guardar y recargar",
+    "Navegador real: transmisión, preajustes, evaluación de tres semillas y controles del receptor",
+    "Panel a 1366 x 768: controles del receptor y constelaciones completas sin scroll de página"
+  ],
+  "observed_evaluation": {
+    "path_relative": "resultados/proyecto_final/evaluaciones/evaluacion_uekw1667/evaluacion.json",
+    "source_bytes_per_trial": 178,
+    "trials": 3,
+    "compression": "lz77",
+    "coding": "convolutional",
+    "decoder_decision": "soft",
+    "modulation": "QPSK",
+    "channel": "known_multipath",
+    "esn0_db": 14.0,
+    "mean_packet_error_rate": 0.0,
+    "mean_goodput_bits_per_use": 0.2690854119425548,
+    "mean_packet_latency_symbols": 2646.0,
+    "all_met_in_sample": true,
+    "note": "Muestra pequeña observada desde el GUI; no garantiza probabilidades de error ni rendimiento fuera de ella. Los ensayos se guardan en resultados ignorados por Git."
+  },
+  "profile_reference": {
+    "document": "3GPP TS 36.104, Annex B, Tables B.2-1 and B.2-2",
+    "url": "https://www.etsi.org/deliver/etsi_TS/136100_136199/136104/10.14.00_60/ts_136104v101400p.pdf",
+    "adaptation": "Retardos redondeados al periodo de símbolo, potencias normalizadas, fases aleatorias y Doppler por trayectoria. No reproduce un espectro clásico de desvanecimiento ni una cadena RF normalizada completa."
+  },
+  "limits": [
+    "Sincronización y límites de trama conocidos",
+    "Retorno ACK/NACK ideal, con coste explícito y límite de reintentos",
+    "LLR gaussianas aproximadas si queda ISI tras ecualizar",
+    "Canales ocultos por convenio didáctico; el código local no impide inspeccionarlos",
+    "Tablas con scroll interno y panel responsive; no se garantiza ausencia de scroll en pantallas menores o al ampliar el navegador"
+  ]
+}

@@ -1,4 +1,4 @@
-"""Panel local: python -m streamlit run app_proyecto_final.py"""
+"""Panel apaisado: python -m streamlit run app_proyecto_final.py"""
 from io import BytesIO
 import json
 import os
@@ -13,25 +13,86 @@ from tdi.final_project.sources import demo_text,demo_image,text_source,image_sou
 from tdi.final_project.simulation import simulate
 from tdi.final_project.reporting import (save_experiment,load_experiment,list_experiments,
                                          figures,received_text,received_image)
+from tdi.final_project.evaluation import evaluate_design,DesignGoals
+from tdi.final_project.presets import presets
 
 ROOT = Path(__file__).resolve().parent
 RESULTS = Path(os.environ.get('TDI_RESULTS_DIR',ROOT/'resultados/proyecto_final'))
 st.set_page_config(page_title='TDI · Laboratorio de comunicaciones',layout='wide')
-st.title('Laboratorio de comunicaciones extremo a extremo')
-st.write('Configura el enlace, transmite y compara la información recibida. Guarda cada ensayo para tu informe.')
+st.markdown('''<style>
+[data-testid="stMainBlockContainer"] {padding: 3.7rem 1.4rem 1rem;}
+[data-testid="stVerticalBlock"] {gap: .45rem;}
+[data-testid="stMetricValue"] {font-size: 1.45rem;}
+[data-testid="stMetricLabel"] {font-size: .82rem;}
+h2 {font-size:1.55rem!important; padding:.1rem 0 .25rem!important;}
+h3 {font-size:1.05rem!important; padding:.15rem 0!important;}
+[data-testid="stCaptionContainer"] {margin-bottom:0!important;}
+[data-testid="stCaptionContainer"] p {font-size:.77rem; margin-bottom:.2rem;}
+@media (max-width:1450px) {
+ [data-testid="stMainBlockContainer"] {padding:3.7rem 1rem .5rem;}
+ [data-testid="stWidgetLabel"] p {font-size:.8rem;}
+ [data-testid="stVerticalBlock"] {gap:.3rem;}
+}
+</style>''',unsafe_allow_html=True)
+
+
+def set_defaults(config):
+    values = config.to_dict()
+    st.session_state['defaults'] = values
+    # Asignar desde el callback actualiza también los widgets del navegador;
+    # borrar las claves permite que se restaure el valor viejo del formulario.
+    for field,value in values.items():
+        if field in ('taps','offset'):
+            value = json.dumps(value)
+        elif field=='generators':
+            value = ','.join(value)
+        st.session_state['cfg_'+field] = value
+
+
+def apply_preset():
+    set_defaults(presets()[st.session_state['preset_choice']])
+
+
+def load_selected():
+    try:
+        selected = st.session_state.get('saved_choice')
+        if selected is None:
+            available = list_experiments(RESULTS)
+            if not available:
+                raise ValueError('No hay ensayos guardados para cargar')
+            selected = available[0]
+        source,config = load_experiment(selected)
+        set_defaults(config)
+        st.session_state['loaded_source'] = source
+        st.session_state['src_kind'] = 'Fuente del experimento cargado'
+    except (OSError,ValueError,KeyError,TypeError) as error:
+        st.session_state['notice'] = str(error)
+
+
+title,preset,apply = st.columns([2.5,2,1])
+title.markdown('## Laboratorio TDI · enlace completo')
+with preset:
+    st.selectbox('Punto de partida',list(presets()),key='preset_choice',label_visibility='collapsed')
+with apply:
+    st.button('Aplicar punto de partida',on_click=apply_preset,width='stretch')
+status = st.container()
 defaults = {**LinkConfig().to_dict(),**st.session_state.get('defaults',{})}
 
 
 def select(label,field,options):
     names = {'none':'Desactivado','huffman':'Huffman','arithmetic':'Aritmética','lz77':'LZ77',
-             'hamming':'Hamming','convolutional':'Convolucional',
+             'hamming':'Hamming','secded':'Hamming extendido · SECDED','convolutional':'Convolucional',
              'known_flat':'Conocido · sin memoria','known_multipath':'Conocido · multitrayecto',
              'hidden_fixed':'Oculto · fijo','hidden_slow':'Oculto · cambio lento',
-             'hidden_switch':'Oculto · cambio brusco','direct':'Calibrado, sin ecualización',
-             'ls':'Ecualizador LS','lms':'LMS','nlms':'NLMS',
-             'wiener_oracle':'Wiener · referencia de canal conocido',
-             'visualize':'Visualizar información con errores',
-             'reliable':'Entrega con CRC y retransmisiones'}
+             'hidden_switch':'Oculto · cambio brusco','hidden_profile':'Oculto · perfil extendido',
+             'profile_epa':'EPA · perfil publicado','profile_eva':'EVA · perfil publicado',
+             'profile_eva_mobile':'EVA · Doppler aproximado','direct':'Calibrado, sin ecualización',
+             'ls':'Ecualizador LS','lms':'LMS','nlms':'NLMS','hard':'Dura','soft':'Blanda · LLR',
+             'ridge':'LS regularizado','estimated_mmse':'MMSE · canal estimado',
+             'wiener_oracle':'Wiener · referencia ideal','visualize':'Visualizar errores',
+             'reliable':'CRC y retransmisiones'}
+    if field=='channel_estimator':
+        names['ls'] = 'Mínimos cuadrados (LS)'
     return st.selectbox(label,options,index=options.index(defaults[field]),
                         format_func=lambda value:names.get(value,value),key='cfg_'+field)
 
@@ -41,164 +102,261 @@ def integer(label,field,minimum,maximum):
                                value=defaults[field],step=1,key='cfg_'+field))
 
 
-with st.sidebar:
-    st.header('Experimentos guardados')
-    saved = list_experiments(RESULTS)
-    selected = st.selectbox('Selecciona un experimento',saved,format_func=lambda p:p.name,
-                            disabled=not saved)
-    if st.button('Cargar fuente y configuración',disabled=not saved):
-        try:
-            source,loaded = load_experiment(selected)
-            for key in list(st.session_state):
-                if key.startswith('cfg_'):
-                    del st.session_state[key]
-            st.session_state['defaults'] = loaded.to_dict()
-            st.session_state['loaded_source'] = source
-            st.rerun()
-        except (OSError,ValueError,KeyError) as error:
-            st.error(str(error))
-    comparisons = st.multiselect('Comparar experimentos',saved,format_func=lambda p:p.name)
-    if comparisons:
-        rows = []
-        for folder in comparisons:
-            metrics = json.loads((folder/'metricas.json').read_text(encoding='utf-8'))
-            cfg = json.loads((folder/'configuracion.json').read_text(encoding='utf-8'))['config']
-            rows.append({'experimento':folder.name,'modulación':cfg['modulation'],
-                         'compresión':cfg['compression'],'FEC':cfg['coding'],
-                         'modo':cfg.get('delivery_mode','visualize'),
-                         'BER tras FEC':metrics['ber_after_fec'],
-                         'error de paquete':metrics['packet_error_rate'],
-                         'retransmisiones':metrics.get('retransmissions',0),
-                         'latencia media (símbolos)':metrics.get('mean_packet_latency_symbols'),
-                         'bits útiles/uso':metrics['goodput_exact_blocks_bits_per_use']})
-        st.dataframe(rows,hide_index=True)
-
-with st.form('transmission'):
-    source_options = ['Texto','Imagen de ejemplo','Cargar imagen']
-    if 'loaded_source' in st.session_state:
-        source_options.insert(0,'Fuente del experimento cargado')
-    source_choice = st.selectbox('Fuente de información',source_options)
-    text = st.text_area('Texto a transmitir',demo_text().data.decode('utf-8'),height=100)
-    uploaded = st.file_uploader('Imagen (se transmiten sus píxeles grises)',type=['png','jpg','jpeg','bmp'])
-    cfg = dict(defaults)
-    a,b,c = st.columns(3)
-    with a:
-        st.subheader('Transmisor')
-        cfg['compression'] = select('Compresión','compression',['none','huffman','arithmetic','lz77'])
-        cfg['source_block_bytes'] = integer('Bytes originales por paquete','source_block_bytes',8,1024)
-        cfg['lz_window'] = integer('Ventana LZ77 (bytes)','lz_window',1,65535)
-        cfg['coding'] = select('Protección de canal','coding',['none','hamming','convolutional'])
-        cfg['parity_bits'] = integer('Bits de paridad Hamming','parity_bits',2,8)
-        generators = st.text_input('Generadores convolucionales (G1,G2)',','.join(defaults['generators']),key='cfg_generators')
-        cfg['decision_depth'] = integer('Profundidad Viterbi','decision_depth',1,128)
-        cfg['modulation'] = select('Modulación','modulation',['BPSK','QPSK','16-QAM'])
-    with b:
-        st.subheader('Canal')
-        cfg['channel'] = select('Escenario','channel',['known_flat','known_multipath','hidden_fixed','hidden_slow','hidden_switch'])
-        taps = st.text_input('Canal conocido: taps [[I,Q],…]',json.dumps(defaults['taps']),key='cfg_taps')
-        offset = st.text_input('Offset [I,Q]',json.dumps(defaults['offset']),key='cfg_offset')
-        cfg['noise_enabled'] = st.checkbox('Añadir ruido',value=defaults['noise_enabled'],key='cfg_noise_enabled')
-        cfg['esn0_db'] = st.slider('Es/N0 (dB)',-20.,80.,float(defaults['esn0_db']),.5,key='cfg_esn0_db')
-        cfg['seed'] = integer('Semilla del experimento','seed',0,2**32-1)
-        st.caption('Energía media de constelación = 1. Los taps no se renormalizan. Los escenarios ocultos ignoran los taps indicados.')
-    with c:
-        st.subheader('Receptor')
-        cfg['equalizer'] = select('Método','equalizer',['direct','ls','lms','nlms','wiener_oracle'])
-        cfg['channel_memory'] = integer('Taps del modelo estimado','channel_memory',1,16)
-        cfg['equalizer_length'] = integer('Coeficientes del ecualizador','equalizer_length',1,64)
-        cfg['delay'] = integer('Retardo de decisión','delay',0,63)
-        cfg['pilot_symbols'] = integer('Pilotos por entrenamiento','pilot_symbols',8,4096)
-        cfg['pilot_interval'] = integer('Máximo de símbolos de datos entre entrenamientos','pilot_interval',8,65536)
-        cfg['step'] = st.number_input('Paso LMS / factor NLMS',min_value=.00001,max_value=1.99,
-                                    value=float(defaults['step']),format='%.5f',key='cfg_step')
-    st.subheader('Entrega y retransmisiones')
-    cfg['delivery_mode'] = select('Modo de entrega','delivery_mode',['visualize','reliable'])
-    delivery,feedback,waiting = st.columns(3)
-    with delivery:
-        cfg['max_retransmissions'] = integer('Retransmisiones máximas por paquete','max_retransmissions',0,10)
-    with feedback:
-        cfg['feedback_symbols'] = integer('Duración de ACK/NACK (símbolos)','feedback_symbols',1,4096)
-    with waiting:
-        cfg['turnaround_symbols'] = integer('Espera de retorno/procesamiento (símbolos)','turnaround_symbols',0,4096)
-    st.caption('En entrega con CRC se realiza un primer envío y, si hace falta, las retransmisiones permitidas. '
-               'El retorno ACK/NACK es ideal; su duración y la espera cuentan en el coste. '
-               'Estos tres controles no añaden coste en el modo de visualizar errores.')
-    submitted = st.form_submit_button('Transmitir',type='primary')
-    if submitted:
-        try:
-            cfg['generators'] = tuple(part.strip() for part in generators.split(','))
-            cfg['taps'] = json.loads(taps)
-            cfg['offset'] = json.loads(offset)
-            configuration = LinkConfig.from_dict(cfg)
-            if source_choice=='Fuente del experimento cargado':
-                data = st.session_state['loaded_source']
-            elif source_choice=='Texto':
-                data = text_source(text)
-            elif source_choice=='Imagen de ejemplo':
-                data = demo_image()
-            else:
-                if uploaded is None:
-                    raise ValueError('Selecciona una imagen')
-                with Image.open(uploaded) as image:
-                    data = image_source(image)
-            with st.spinner('Transmitiendo y recibiendo…'):
-                st.session_state['result'] = simulate(data,configuration)
-            st.session_state.pop('saved_path',None)
-        except (ValueError,TypeError,OSError,np.linalg.LinAlgError) as error:
-            st.error(f'No se ha podido ejecutar: {error}')
+setup,destination,diagnostics,history,evaluation,help_tab = st.tabs(
+    ['Configurar','Destino','Diagnóstico','Ensayos','Evaluar','Guía'])
+with setup:
+    with st.form('transmission'):
+        source_tab,tx_tab,channel_tab,rx_tab,delivery_tab = st.tabs(
+            ['Fuente','Transmisor','Canal','Receptor','Entrega'])
+        cfg = dict(defaults)
+        with source_tab:
+            left,right = st.columns([2,1])
+            with left:
+                choices = ['Texto','Imagen de ejemplo','Cargar imagen']
+                if 'loaded_source' in st.session_state:
+                    choices.insert(0,'Fuente del experimento cargado')
+                source_choice = st.selectbox('Fuente de información',choices,key='src_kind')
+                text = st.text_area('Texto a transmitir',demo_text().data.decode('utf-8'),height=145,key='src_text')
+            with right:
+                uploaded = st.file_uploader('Imagen: PNG, JPEG o BMP',type=['png','jpg','jpeg','bmp'],key='src_image')
+                st.caption('Se transmiten píxeles grises, no el contenedor. Los bloques perdidos se marcan en gris; '
+                           'en texto se representan con ?. El ejemplo de imagen tiene 64 × 64 píxeles.')
+        with tx_tab:
+            a,b,c = st.columns(3)
+            with a:
+                cfg['compression'] = select('Compresión','compression',['none','huffman','arithmetic','lz77'])
+                cfg['source_block_bytes'] = integer('Bytes originales por paquete','source_block_bytes',8,1024)
+                cfg['lz_window'] = integer('Ventana LZ77 (bytes)','lz_window',1,65535)
+            with b:
+                cfg['coding'] = select('Protección de canal','coding',['none','hamming','secded','convolutional'])
+                cfg['parity_bits'] = integer('Bits de paridad Hamming','parity_bits',2,8)
+                cfg['interleaver_rows'] = integer('Filas de entrelazado (1 = desactivado)','interleaver_rows',1,64)
+            with c:
+                cfg['modulation'] = select('Modulación','modulation',['BPSK','QPSK','16-QAM'])
+                cfg['decoder_decision'] = select('Decisión de Viterbi','decoder_decision',['hard','soft'])
+                generators = st.text_input('Generadores G1,G2',','.join(defaults['generators']),key='cfg_generators')
+                cfg['decision_depth'] = integer('Profundidad Viterbi','decision_depth',1,128)
+            st.caption('Decisión blanda sólo con convolucional. El entrelazado no añade bits. SECDED corrige '
+                       'un error y detecta dos por palabra. La compresión incluye el coste de sus metadatos.')
+        with channel_tab:
+            a,b,c = st.columns(3)
+            with a:
+                cfg['channel'] = select('Escenario','channel',['known_flat','known_multipath','profile_epa','profile_eva',
+                    'profile_eva_mobile','hidden_fixed','hidden_slow','hidden_switch','hidden_profile'])
+                cfg['esn0_db'] = st.slider('Es/N0 (dB)',-20.,80.,float(defaults['esn0_db']),.5,key='cfg_esn0_db')
+                cfg['noise_enabled'] = st.checkbox('Añadir ruido',value=defaults['noise_enabled'],key='cfg_noise_enabled')
+            with b:
+                taps = st.text_input('Taps propios [[I,Q],…]',json.dumps(defaults['taps']),key='cfg_taps')
+                offset = st.text_input('Offset [I,Q]',json.dumps(defaults['offset']),key='cfg_offset')
+                cfg['seed'] = integer('Semilla del experimento','seed',0,2**32-1)
+            with c:
+                cfg['symbol_period_ns'] = st.number_input('Periodo de símbolo en perfiles (ns)',200.,2000.,
+                    float(defaults['symbol_period_ns']),step=50.,key='cfg_symbol_period_ns')
+                cfg['doppler_hz'] = st.number_input('Doppler máximo aproximado (Hz)',0.,1000.,
+                    float(defaults['doppler_hz']),step=5.,key='cfg_doppler_hz')
+                st.caption('EPA/EVA usan tablas publicadas y retardos redondeados. No son un simulador LTE/V2X completo. '
+                           'Los escenarios ocultos ignoran los taps propios.')
+        with rx_tab:
+            a,b,c = st.columns(3)
+            with a:
+                cfg['equalizer'] = select('Ecualizador','equalizer',['direct','ls','lms','nlms','estimated_mmse','wiener_oracle'])
+                cfg['equalizer_length'] = integer('Coeficientes del ecualizador','equalizer_length',1,64)
+                cfg['delay'] = integer('Retardo de decisión','delay',0,63)
+            with b:
+                cfg['channel_memory'] = integer('Taps del modelo estimado','channel_memory',1,16)
+                cfg['pilot_symbols'] = integer('Pilotos por entrenamiento','pilot_symbols',8,4096)
+                cfg['pilot_interval'] = integer('Máximo de símbolos de datos entre entrenamientos','pilot_interval',8,65536)
+            with c:
+                cfg['channel_estimator'] = select('Estimador de canal','channel_estimator',['ls','ridge'])
+                cfg['estimation_regularization'] = st.number_input('Regularización del canal',0.,10000.,
+                    float(defaults['estimation_regularization']),step=.1,key='cfg_estimation_regularization')
+                cfg['step'] = st.number_input('Paso LMS / factor NLMS',.00001,1.99,float(defaults['step']),
+                                               format='%.5f',key='cfg_step')
+                cfg['calibration_symbols'] = integer('Pilotos reservados para LLR','calibration_symbols',8,512)
+                st.caption('LS regularizado penaliza taps, no el offset. LLR reserva pilotos para calibrar ganancia y ruido; '
+                           'los datos no proporcionan etiquetas.')
+        with delivery_tab:
+            cfg['delivery_mode'] = select('Modo de entrega','delivery_mode',['visualize','reliable'])
+            a,b,c = st.columns(3)
+            with a:
+                cfg['max_retransmissions'] = integer('Retransmisiones máximas por paquete','max_retransmissions',0,10)
+            with b:
+                cfg['feedback_symbols'] = integer('Duración de ACK/NACK (símbolos)','feedback_symbols',1,4096)
+            with c:
+                cfg['turnaround_symbols'] = integer('Espera de retorno/procesamiento (símbolos)','turnaround_symbols',0,4096)
+            st.caption('Retorno ideal, con coste. Se hace un primer envío y las retransmisiones permitidas. '
+                       'Al agotarlas queda un borrado. Visualizar errores realiza un solo envío sin coste de retorno.')
+        submitted = st.form_submit_button('Transmitir',type='primary')
+        if submitted:
+            try:
+                cfg['generators'] = tuple(part.strip() for part in generators.split(','))
+                cfg['taps'],cfg['offset'] = json.loads(taps),json.loads(offset)
+                configuration = LinkConfig.from_dict(cfg)
+                if source_choice=='Fuente del experimento cargado':
+                    data = st.session_state['loaded_source']
+                elif source_choice=='Texto':
+                    data = text_source(text)
+                elif source_choice=='Imagen de ejemplo':
+                    data = demo_image()
+                else:
+                    if uploaded is None:
+                        raise ValueError('Selecciona una imagen')
+                    with Image.open(uploaded) as image:
+                        data = image_source(image)
+                with st.spinner('Transmitiendo y recibiendo…'):
+                    st.session_state['result'] = simulate(data,configuration)
+                st.session_state.pop('saved_path',None)
+                st.session_state.pop('evaluation',None)
+                st.rerun()
+            except (ValueError,TypeError,OSError,np.linalg.LinAlgError) as error:
+                st.error(str(error))
 
 result = st.session_state.get('result')
-if result is not None:
-    st.subheader('Resultado de la última transmisión')
-    st.caption('Estos resultados pertenecen a la configuración ejecutada. Cambiar controles prepara el siguiente ensayo.')
-    metrics = result.metrics
-    cols = st.columns(4)
-    cols[0].metric('BER tras FEC',f"{metrics['ber_after_fec']:.3g}")
-    cols[1].metric('Paquetes incorrectos',f"{100*metrics['packet_error_rate']:.1f} %")
-    cols[2].metric('Bits útiles / uso de canal',f"{metrics['goodput_exact_blocks_bits_per_use']:.3f}")
-    cols[3].metric('Reconstrucción exacta','Sí' if metrics['exact_reconstruction'] else 'No')
-    if metrics.get('delivery_mode')=='reliable':
-        delivery_cols = st.columns(4)
-        delivery_cols[0].metric('Retransmisiones',metrics['retransmissions'])
-        delivery_cols[1].metric('Paquetes sin entregar',metrics['exhausted_packets'])
-        delivery_cols[2].metric('Latencia media / paquete',f"{metrics['mean_packet_latency_symbols']:.0f} símbolos")
-        control_cost = metrics['feedback_channel_uses']+metrics['turnaround_channel_uses']
-        delivery_cols[3].metric('Coste de retorno y espera',f'{control_cost} símbolos')
-        st.caption(f"Paquetes no entregados exactamente: {100*metrics['first_attempt_packet_error_rate']:.1f} % "
-                   f"en el primer intento; {100*metrics['packet_error_rate']:.1f} % al finalizar.")
-        if metrics['exhausted_packets']:
-            st.warning('Se ha agotado el límite de intentos en algunos paquetes. Su información queda marcada como perdida.')
-    if metrics['diverged_chunks']:
-        st.warning('El algoritmo adaptativo ha divergido. Los bloques afectados se marcan como perdidos.')
-    left,right = st.columns(2)
-    if result.source.kind=='text':
-        left.text_area('Original',result.source.data.decode('utf-8',errors='replace'),height=150,disabled=True)
-        right.text_area('Recibido (? = bloque perdido o rechazado)',received_text(result),height=150,disabled=True)
-    elif result.source.kind=='image':
-        left.image(np.frombuffer(result.source.data,dtype=np.uint8).reshape(result.source.shape),caption='Original',clamp=True)
-        right.image(received_image(result),caption='Recibida: gris en bloques no entregados',clamp=True)
-    for title,fig in figures(result).items():
-        st.pyplot(fig)
-        plt.close(fig)
-    with st.expander('Métricas, paquetes y configuración ejecutada'):
-        st.json(metrics)
-        st.dataframe(result.packets,hide_index=True)
-        if getattr(result,'attempts',[]):
-            st.dataframe(result.attempts,hide_index=True)
-        st.json(result.config.to_dict())
-    label = st.text_input('Nombre del ensayo','experimento')
-    if st.button('Guardar experimento con CSV y gráficas'):
+with status:
+    if result is None:
+        st.caption('Elige un punto de partida o configura el enlace y pulsa Transmitir. Cada pestaña cabe en una vista compacta.')
+    else:
+        m = result.metrics
+        cols = st.columns(5)
+        cols[0].metric('BER tras FEC',f"{m['ber_after_fec']:.3g}")
+        cols[1].metric('Paquetes incorrectos',f"{100*m['packet_error_rate']:.1f} %")
+        cols[2].metric('Bits útiles / uso',f"{m['goodput_exact_blocks_bits_per_use']:.3f}")
+        cols[3].metric('Retransmisiones',m.get('retransmissions',0))
+        cols[4].metric('Reconstrucción exacta','Sí' if m['exact_reconstruction'] else 'No')
+        st.caption('Resultado de la última transmisión: cambiar controles prepara el siguiente ensayo y conserva estos resultados.')
+
+with destination:
+    if result is None:
+        st.info('Transmite para comparar origen y destino.')
+    else:
+        left,right = st.columns(2)
+        if result.source.kind=='text':
+            left.text_area('Original',result.source.data.decode('utf-8',errors='replace'),height=210,disabled=True)
+            right.text_area('Recibido (? = bloque perdido o rechazado)',received_text(result),height=210,disabled=True)
+        elif result.source.kind=='image':
+            left.image(np.frombuffer(result.source.data,dtype=np.uint8).reshape(result.source.shape),caption='Original',width=280)
+            right.image(received_image(result),caption='Recibida: gris en bloques no entregados',width=280)
+        st.caption(f"Bytes entregados: {result.metrics['valid_bytes']} / {result.metrics['source_bytes']}. "
+                   f"Paquetes sin entregar por límite: {result.metrics.get('exhausted_packets',0)}.")
+        if result.metrics['diverged_chunks'] or result.metrics.get('calibration_failed_chunks',0):
+            st.warning('Hay entrenamientos divergentes o calibraciones inválidas. Revisa pilotos y parámetros del receptor.')
+
+with diagnostics:
+    if result is None:
+        st.info('Las gráficas aparecerán tras transmitir.')
+    else:
+        choices = {'Constelación':'constelacion','Errores y aprendizaje':'errores','Entrega y coste':'entrega',
+                   'Canal estimado':'channel'}
+        if result.source.kind=='image':
+            choices['Imagen y diferencia'] = 'imagen'
+        view = st.selectbox('Vista de diagnóstico',list(choices))
+        chart,details = st.columns([3,1])
+        if choices[view]=='channel':
+            last = result.chunks[-1]
+            rows = [{'tap':i,'I':last.get(f'estimated_h{i}_i'),'Q':last.get(f'estimated_h{i}_q')}
+                    for i in range(result.config.channel_memory)]
+            chart.dataframe(rows,height=250,hide_index=True)
+            meta = getattr(result,'channel_metadata',{})
+            if meta.get('paths'):
+                details.caption(f"Perfil {meta['profile']}: adaptación discreta de una tabla publicada.")
+                details.link_button('Fuente del perfil',meta['source'])
+        else:
+            for name,fig in figures(result).items():
+                if name==choices[view]:
+                    chart.pyplot(fig,width=820)
+                plt.close(fig)
+        details.metric('Usos totales',result.metrics['channel_uses'])
+        details.metric('Latencia media / paquete',f"{result.metrics.get('mean_packet_latency_symbols',0):.0f} símbolos")
+        details.metric('Fallos de CRC',result.metrics.get('crc_failed_attempts',result.metrics['crc_failed_packets']))
+        details.caption('MSE de entrenamiento; en LLR la ganancia y el ruido se estiman con pilotos reservados. '
+                        'Los parámetros del canal oculto no se revelan.')
+
+with history:
+    saved = list_experiments(RESULTS)
+    if saved and st.session_state.get('saved_choice') not in saved:
+        st.session_state['saved_choice'] = saved[0]
+    left,right = st.columns([1,2])
+    with left:
+        st.selectbox('Selecciona un experimento',saved,format_func=lambda p:p.name,key='saved_choice',disabled=not saved)
+        st.button('Cargar fuente y configuración',on_click=load_selected,disabled=not saved)
+        label = st.text_input('Nombre del ensayo','experimento')
+        if st.button('Guardar experimento con CSV y gráficas',disabled=result is None):
+            try:
+                st.session_state['saved_path'] = save_experiment(result,RESULTS,label)
+                st.rerun()
+            except (OSError,ValueError) as error:
+                st.error(str(error))
+        if st.session_state.get('notice'):
+            st.error(st.session_state.pop('notice'))
+        path = st.session_state.get('saved_path')
+        if path:
+            archive = BytesIO()
+            with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as zipped:
+                for file in path.rglob('*'):
+                    if file.is_file():
+                        zipped.write(file,file.relative_to(path))
+            st.download_button('Descargar ensayo completo (ZIP)',archive.getvalue(),file_name=path.name+'.zip')
+            st.caption(f'Guardado: {path.name}')
+    with right:
+        compared = st.multiselect('Comparar experimentos',saved,format_func=lambda p:p.name)
+        rows = []
+        for folder in compared:
+            metrics = json.loads((folder/'metricas.json').read_text(encoding='utf-8'))
+            cfg_saved = json.loads((folder/'configuracion.json').read_text(encoding='utf-8'))['config']
+            rows.append({'Ensayo':folder.name,'Modulación':cfg_saved['modulation'],'FEC':cfg_saved['coding'],
+                         'Decisión':cfg_saved.get('decoder_decision','hard'),
+                         'Error paquete':metrics['packet_error_rate'],
+                         'Bits útiles/uso':metrics['goodput_exact_blocks_bits_per_use'],
+                         'Reenvíos':metrics.get('retransmissions',0)})
+        if rows:
+            st.dataframe(rows,height=240,hide_index=True)
+        elif result is not None:
+            st.dataframe(result.packets,height=240,hide_index=True)
+            st.caption('Paquetes de la transmisión actual. El ZIP incluye intentos, entrenamientos y todos los datos de las gráficas.')
+
+with evaluation:
+    a,b,c,d = st.columns(4)
+    trials = a.number_input('Semillas independientes',3,20,3)
+    error_max = b.number_input('Error de paquete máximo (media)',0.,1.,.1,step=.01)
+    goodput_min = c.number_input('Bits útiles/uso mínimos (media)',0.,1e6,.1,step=.05)
+    latency_max = d.number_input('Latencia máxima (media, símbolos)',1.,1e8,10000.,step=100.)
+    if st.button('Evaluar configuración ejecutada',disabled=result is None):
         try:
-            st.session_state['saved_path'] = save_experiment(result,RESULTS,label)
-            st.rerun()
-        except (OSError,ValueError) as error:
-            st.error(f'No se ha podido guardar: {error}')
-    path = st.session_state.get('saved_path')
-    if path:
-        st.success(f'Guardado: {path.name}')
-        archive = BytesIO()
-        with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as zipped:
-            for file in path.rglob('*'):
-                if file.is_file():
-                    zipped.write(file,file.relative_to(path))
-        st.download_button('Descargar ensayo completo (ZIP)',archive.getvalue(),file_name=path.name+'.zip')
+            progress = st.progress(0)
+            report,folder = evaluate_design(result.source,result.config,DesignGoals(error_max,goodput_min,latency_max),
+                int(trials),RESULTS,lambda completed,total:progress.progress(completed/total))
+            progress.empty()
+            st.session_state['evaluation'] = (report,folder)
+        except (ValueError,OSError) as error:
+            st.error(str(error))
+    if 'evaluation' in st.session_state:
+        report,folder = st.session_state['evaluation']
+        rows = []
+        for label,key,goal_key,check in [('Error de paquete','packet_error_rate','packet_error_max','packet_error'),
+              ('Bits útiles/uso','goodput_bits_per_use','goodput_min','goodput'),
+              ('Latencia (símbolos)','latency_symbols','latency_max_symbols','latency')]:
+            stats = report['summary'][key]
+            rows.append({'Métrica':label,'Media observada':stats['mean'],'Desviación entre semillas':stats['std_between_runs'],
+                         'Objetivo':report['goals'][goal_key],'Cumple en la muestra':report['checks'][check]})
+        st.dataframe(rows,height=150,hide_index=True)
+        st.caption(report['note'])
+        st.download_button('CSV de evaluación',(folder/'ensayos.csv').read_bytes(),file_name='evaluacion.csv')
+    else:
+        st.caption('Se evalúa la última configuración transmitida, se guardan todos los ensayos y se comparan medias observadas. '
+                   'Cero errores en una muestra no demuestra una probabilidad de error nula.')
+
+with help_tab:
+    a,b = st.columns(2)
+    a.markdown('''### Flujo de trabajo
+1. Configura fuente, transmisor, canal, receptor y entrega.
+2. Pulsa **Transmitir** y comprueba el destino.
+3. Usa **Diagnóstico** para explicar lo observado.
+4. Guarda el ensayo y compara alternativas en **Ensayos**.
+5. Comprueba los objetivos con varias semillas en **Evaluar**.''')
+    b.markdown('''### Para interpretar los resultados
+- El coste incluye pilotos, guardas, redundancia y retorno.
+- Los bloques grises o ? son información no entregada.
+- Los perfiles publicados usan una adaptación documentada.
+- El retorno es ideal y la sincronización se supone conocida.
+- La evaluación es empírica; el receptor no consulta el original.''')
+    st.download_button('Descargar guía del proyecto',(ROOT/'PROYECTO_FINAL.md').read_bytes(),file_name='PROYECTO_FINAL.md')

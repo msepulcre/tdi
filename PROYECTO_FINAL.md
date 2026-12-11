@@ -85,9 +85,23 @@ función de lo recibido. El ruido permanece fijo al cambiar FEC o compresión.
 
 Hamming añade relleno hasta bloques completos. Convolucional añade ceros hasta
 permitir recuperar todos los bits útiles con la profundidad de decisión elegida;
-se contabiliza ese relleno. Esta versión del enlace usa Viterbi de decisión dura.
-Las funciones blandas/no cuantificadas están disponibles y contrastadas, pero
-para integrarlas en QAM se requieren métricas de fiabilidad calibradas.
+se contabiliza ese relleno. El enlace permite decisión dura o blanda mediante LLR.
+En modo blando se reserva un bloque de pilotos para ajustar ganancia compleja,
+offset y potencia de ruido a la salida del ecualizador, con ventanas separadas
+de las usadas para entrenarlo. El LLR usa probabilidades gaussianas de cada bit
+de BPSK/QPSK/16-QAM; el descrambler invierte el signo cuando corresponde.
+Con ISI residual se trata de una aproximación gaussiana calibrada, no de un
+decodificador óptimo conjunto de canal y código.
+
+La calibración consume parte del mismo presupuesto de pilotos. No usa datos
+originales ni el residuo del propio ajuste como si fuera ruido independiente.
+Una configuración sin pilotos suficientes se rechaza antes de transmitir.
+
+SECDED amplía Hamming con paridad global: corrige un bit y detecta dos por palabra.
+Una palabra con error doble detectado impide ACK en el modo fiable, además del CRC.
+No se garantiza detección para tres o más errores. El entrelazado permuta los
+bits codificados por bloques, sin añadir relleno transmitido, y se deshace antes
+de FEC tanto para bits duros como para LLR. Una fila lo desactiva.
 
 ## Canales y receptores
 
@@ -99,6 +113,24 @@ implementación de un estándar vehicular o satelital ni un sistema de RF comple
 - Oculto fijo: realización de tres taps reproducible con la semilla.
 - Oculto lento: fases que varían con el reloj de símbolos.
 - Oculto con salto: modificación de los taps a partir del uso 4096.
+- EPA/EVA: perfiles publicados, fases aleatorias fijas y retardos redondeados.
+- EVA móvil: añade Doppler por trayecto sobre el reloj físico de símbolos.
+- Oculto extendido: realización de un perfil con parámetros internos ocultos.
+
+EPA y EVA usan las tablas B.2-1 y B.2-2 del anexo B de
+[3GPP TS 36.104](https://www.etsi.org/deliver/etsi_TS/136100_136199/136104/10.14.00_60/ts_136104v101400p.pdf).
+Las tablas originales contienen 7 y 9 trayectos. Sus retardos se redondean al
+múltiplo más cercano del periodo elegido (200–2000 ns). Varios trayectos pueden
+contribuir al mismo tap y se suman como amplitudes complejas. Las potencias medias
+se normalizan antes de generar las fases, sin renormalizar cada realización.
+`canal.json` conserva el PDP, la rejilla y el error de cuantificación para los
+escenarios públicos; no revela las realizaciones ocultas.
+
+La variante móvil usa fases de trayectoria con frecuencias dentro del Doppler
+máximo. No reproduce el espectro clásico completo de la especificación, ni
+retardos fraccionarios, pulsos o adquisición RF. Es una **adaptación docente**,
+no un simulador conforme a LTE ni una validación V2X. La referencia Wiener fija
+no se ofrece en el canal móvil.
 
 El reloj cuenta también pilotos y guardas. El estado del canal persiste entre
 llamadas; las guardas separan los bloques para las memorias contempladas.
@@ -116,10 +148,19 @@ Receptores:
 
 - Calibrado sin ecualización: compensa ganancia y offset, ignorando los ecos.
 - LS: ajusta un ecualizador FIR con los pilotos de cada entrenamiento.
+- MMSE de canal estimado: diseña el FIR con los taps estimados y una potencia
+  residual de modelado/ruido obtenida de pilotos. Puede usarse en los ocultos.
 - LMS/NLMS: adaptan con pilotos y conservan pesos entre entrenamientos. Durante
   los datos se congelan; no utilizan sus etiquetas verdaderas.
 - Wiener ideal: referencia que conoce el canal, disponible sólo en canales
   conocidos, con el modelo de símbolos blancos de media cero.
+
+El estimador de canal puede ser LS o LS regularizado (ridge complejo). Ridge
+penaliza los taps hacia cero y deja libre el offset; su parámetro controla el
+compromiso entre sesgo y varianza. El residuo de ese ajuste es un proxy de
+ruido/modelado, no una estimación insesgada garantizada. No se usa la potencia
+verdadera de ruido para diseñar el MMSE de canal estimado. El receptor blando
+calibra después su modelo efectivo con pilotos reservados.
 
 El MSE mostrado es **de entrenamiento**: residuo tras ajustar LS o error anterior
 a cada actualización LMS/NLMS. No es una estimación independiente del error de
@@ -136,6 +177,7 @@ Cada guardado crea una carpeta nueva bajo `resultados/proyecto_final/`:
 | Archivo | Contenido |
 |---|---|
 | `configuracion.json` | Todos los parámetros de la ejecución |
+| `canal.json` | Perfil público, referencia y discretización; aviso de ocultación en los ocultos |
 | `fuente.json`, `fuente.bin` | Metadatos, dimensiones, SHA256 y fuente exacta |
 | `metricas.json`, `metricas.csv` | Métricas globales y sus denominadores |
 | `paquetes.csv` | Resultado final, intentos, coste total y latencia por paquete |
@@ -175,7 +217,7 @@ python -m experiments.proyecto_final --demo text --delivery-mode reliable --max-
 
 Los cuatro argumentos de entrega sobrescriben únicamente esos campos si se
 proporcionan junto con un experimento cargado o un JSON. Las exportaciones nuevas
-usan esquema 2. Se siguen cargando los ensayos del esquema 1: los campos ausentes
+usan esquema 3. Se siguen cargando los ensayos de esquemas 1 y 2: los campos ausentes
 se completan con el modo de visualización y sus valores predeterminados.
 Para reproducir exactamente una versión antigua, usar su instantánea de código.
 
@@ -189,6 +231,29 @@ Guarda los ensayos individuales en el historial y un resumen CSV/PNG/PDF bajo
 `resultados/proyecto_final/comparaciones/`. Compara visualización y ARQ con 0,
 1 y 3 retransmisiones. Utiliza un enlace plano, QPSK y Hamming. Las medias son
 descriptivas; deben repetirse en otros canales y condiciones antes de generalizar.
+
+## Panel compacto y evaluación de objetivos
+
+El panel distribuye el trabajo en pestañas. Los parámetros se organizan por
+fuente, transmisor, canal, receptor y entrega; sólo se muestra una gráfica a la
+vez. Los datos extensos permanecen en tablas acotadas y descargas, sin recortes.
+Los puntos de partida son configuraciones válidas para explorar, no soluciones
+óptimas. Se conserva la última transmisión al modificar controles o aplicar un
+punto de partida; sólo **Transmitir** cambia los resultados.
+
+En **Evaluar** se utiliza la configuración realmente ejecutada y la misma fuente,
+con 3–20 semillas consecutivas. Cada ejecución se guarda íntegra. El resumen
+compara medias observadas de error de paquete, goodput y latencia con objetivos
+elegidos, y presenta la dispersión entre semillas. No certifica probabilidades
+de error ni garantiza generalización. La compresión puede hacer que los bits
+**originales** útiles por uso superen los bits por símbolo de la modulación.
+
+```text
+python -m experiments.evaluar_diseno CARPETA_DEL_ENSAYO --trials 3 --packet-error-max 0.1 --goodput-min 0.1 --latency-max 10000
+```
+
+Los resúmenes se conservan en `resultados/proyecto_final/evaluaciones/`, con
+`evaluacion.json` y `ensayos.csv`. En el GUI pueden descargarse sus recuentos.
 
 ## Interpretación de métricas
 

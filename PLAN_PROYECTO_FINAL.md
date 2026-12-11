@@ -59,3 +59,14 @@ CSV por intento, gráfica de coste/entrega y controles del GUI. Se mantiene la
 carga de configuraciones de esquema 1 y el modo de visualizar errores.
 Las pruebas incluyen rechazo aunque el payload coincida con el original, fin
 de presupuesto, ausencia de oráculo, continuidad del ruido y contabilidad.
+
+## Tercera fase: opciones de diseño y cierre del laboratorio
+
+LLR con calibración reservada, entrelazado, SECDED y perfiles publicados EPA/EVA
+con aproximación explícita de retardos/fases y movilidad. Evaluación de objetivos
+con varias semillas y guía del alumnado. Panel reorganizado en pestañas apaisadas
+con una gráfica a la vez. Se mantienen los ensayos de esquemas 1 y 2.
+
+El alcance conserva sincronización conocida y retorno ideal. No se implementa
+un estándar RF completo ni se garantiza que un CRC válido o una evaluación
+empírica equivalgan a entrega sin errores en cualquier canal.
