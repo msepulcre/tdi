@@ -17,6 +17,8 @@ def vector(values, name="vector"):
 
 
 def decide(z):
+    if np.iscomplexobj(z):
+        raise ValueError('El decisor original sólo admite BPSK real; usar un decisor de constelación para complejos')
     return np.where(np.asarray(z) >= 0, 1.0, -1.0)
 
 
@@ -164,6 +166,8 @@ def mlse(y, a, previous=0.0):
 
     y puede contener varias tramas por filas. Recupera todo el bloque.
     """
+    if np.iscomplexobj(y) or np.iscomplexobj(a):
+        raise ValueError('Este MLSE es específico del canal BPSK real de dos taps')
     y = np.asarray(y, float)
     single = y.ndim == 1
     if single:

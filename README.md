@@ -1,26 +1,58 @@
-# Tratamiento Digital de la Informacion
+# Tratamiento Digital de la Información
 
-Este repositorio contiene el proyecto acumulativo de las practicas de la asignatura. Los modulos de `tdi/` representan bloques reutilizables del sistema de comunicaciones. Los archivos de `experiments/` sirven para ejecutar los estudios de cada practica.
+Código completo de las cuatro prácticas y laboratorio de diseño de un enlace
+de comunicaciones extremo a extremo. El alumnado configura, experimenta y
+justifica sus decisiones en el informe y la presentación oral.
 
-## Puesta en marcha
+## Preparación
 
-1. Crea tu repositorio privado a partir de esta plantilla.
-2. Clonalo en tu ordenador con GitHub Desktop.
-3. Crea el entorno con `conda env create -f environment.yml`.
-4. Activa el entorno con `conda activate tdi`.
-5. Comprueba la instalacion con `python comprobar_entorno.py`.
-6. Ejecuta las pruebas con `python -m pytest`.
+```text
+conda env create -f environment.yml
+conda activate tdi
+python comprobar_entorno.py
+python -m pytest
+```
 
-## Organizacion
+Si ya existe el entorno: `conda env update -f environment.yml --prune`.
+Como alternativa, con Python 3.12 puede crearse un entorno virtual e instalar
+`requirements-proyecto-final.txt`. Ejecutar los comandos desde la raíz del repositorio.
 
-- `tdi/`: funciones que se reutilizaran en practicas posteriores.
-- `experiments/`: programas de los estudios experimentales.
-- `tests/`: pruebas automaticas del codigo reutilizable.
-- `resultados/`: figuras y tablas regenerables.
-- `informes/`: informes preparados para el Campus Virtual; esta carpeta no se incorpora al repositorio.
+## Panel del proyecto final
 
-No cambies los nombres ni los argumentos de las funciones proporcionadas. Puedes crear funciones auxiliares cuando te ayuden a organizar el codigo.
+```text
+python -m streamlit run app_proyecto_final.py --server.address 127.0.0.1 --browser.gatherUsageStats false
+```
 
-## Entrega
+Seleccionar fuente, compresión, código, modulación, canal y receptor; pulsar
+**Transmitir**. Se muestran el texto o imagen recibidos, las constelaciones,
+errores, fiabilidad y rendimiento útil. El botón **Guardar experimento con CSV
+y gráficas** conserva el ensayo completo en una carpeta nueva.
 
-Antes de cada entrega, ejecuta las pruebas, revisa el informe y crea el commit indicado en el guion. A continuacion, usa **Push origin** en GitHub Desktop y entrega en el Campus Virtual el enlace al repositorio y el informe en PDF.
+También puede ejecutarse el mismo motor sin interfaz:
+
+```text
+python -m experiments.proyecto_final --demo text --label primera_prueba
+python -m experiments.proyecto_final --demo image --label imagen
+```
+
+Consultar [PROYECTO_FINAL.md](PROYECTO_FINAL.md) para configuraciones, exportación,
+supuestos y misiones sugeridas. [PRACTICAS_COMPLETAS.md](PRACTICAS_COMPLETAS.md)
+identifica los módulos vigentes y los borradores conservados.
+
+## Organización
+
+- `tdi/`: funciones reutilizables; `final_project/` contiene la integración.
+- `experiments/`: estudios de las prácticas, programa del proyecto y benchmark.
+- `tests/`: comprobaciones de corrección e integración.
+- `resultados/proyecto_final/`: ensayos personales, excluidos de Git.
+- `verificacion/`: mediciones de referencia de esta implementación.
+
+Fuente: sin compresión, Huffman, aritmética y LZ77. Canal: sin FEC, Hamming y
+convolucional. Modulaciones: BPSK, QPSK y 16-QAM. Las funciones FIR compartidas
+admiten señales reales/complejas y mantienen las llamadas de las prácticas.
+Los decisores DFE/MLSE originales siguen siendo específicos de BPSK.
+
+Viterbi usa una implementación NumPy propia, con oráculos independientes y
+FECConv como referencia. `python -m experiments.benchmark_viterbi` permite medir
+el rendimiento en cada ordenador. Se conserva `scikit-dsp-comm` para Hamming,
+perforado en la práctica y comprobaciones de referencia.

@@ -19,3 +19,7 @@ Thumbs.db
 
 # Informes editables de cada estudiante
 informes/
+
+# Ensayos personales del proyecto (fuentes, instantáneas de código y resultados).
+resultados/proyecto_final/
+resultados/benchmark_viterbi.json

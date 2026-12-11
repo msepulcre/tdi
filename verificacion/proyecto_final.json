@@ -1,0 +1,30 @@
+{
+  "scope": "Cadena de una sola transmisión, GUI local y exportación reproducible",
+  "pytest_passed": 121,
+  "pytest_seconds_observed": 18.22,
+  "checks": [
+    "36 combinaciones de compresor, código de canal y modulación recuperan el texto sin ruido",
+    "Constelaciones Gray de energía media unitaria y BER BPSK frente a teoría",
+    "Estado y reloj de cuatro escenarios invariantes a la división de llamadas",
+    "Entrenamiento de los cinco receptores independiente de las etiquetas del payload",
+    "Codecs, CRC, copia LZ77 solapada, tramas inválidas y borrados",
+    "Guardado sin sobrescritura, huella de fuente y restauración exacta de configuración",
+    "AppTest transmite, conserva el resultado al cambiar controles, guarda y recarga",
+    "Navegador: transmisión, texto reconstruido, gráficas y confirmación de guardado visibles",
+    "CLI: imagen de 4096 píxeles reconstruida exactamente con configuración inicial"
+  ],
+  "initial_image_run": {
+    "source_bytes": 4096,
+    "errors_before_fec": 2,
+    "errors_after_fec": 0,
+    "exact_reconstruction": true,
+    "simulation_seconds_observed": 0.27092489995993674
+  },
+  "limitations": [
+    "Canales equivalentes didácticos, no implementación de un estándar RF",
+    "Sincronización y límites de trama conocidos",
+    "Sin retransmisiones; receptor con decisiones duras",
+    "Los borradores antiguos se conservan y sus tests se excluyen explícitamente en pytest.ini",
+    "El factor de aceleración de Viterbi es una medición local, no una garantía de rendimiento"
+  ]
+}

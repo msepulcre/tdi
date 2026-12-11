@@ -1,0 +1,183 @@
+"""Exportación autocontenida y atómica de cada experimento."""
+import csv
+from datetime import datetime
+import hashlib
+from importlib.metadata import version,PackageNotFoundError
+import json
+from pathlib import Path
+import platform
+import re
+import subprocess
+import tempfile
+from uuid import uuid4
+from zoneinfo import ZoneInfo
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+import numpy as np
+from PIL import Image
+from .config import LinkConfig
+from .sources import Source
+from .modulation import constellation
+
+
+def write_json(path,value):
+    path.write_text(json.dumps(value,ensure_ascii=False,indent=2,allow_nan=False),encoding='utf-8')
+
+
+def write_csv(path,rows):
+    if not rows:
+        return
+    with path.open('w',newline='',encoding='utf-8-sig') as file:
+        writer = csv.DictWriter(file,fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def received_text(result):
+    # Un bloque perdido conserva longitud. '?' indica borrado, no recepción.
+    data = bytearray(result.reconstructed)
+    for i,valid in enumerate(result.valid_bytes):
+        if not valid:
+            data[i] = ord('?')
+    return bytes(data).decode('utf-8',errors='replace')
+
+
+def received_image(result):
+    pixels = np.frombuffer(result.reconstructed,dtype=np.uint8).copy()
+    pixels[~result.valid_bytes] = 128
+    return pixels.reshape(result.source.shape)
+
+
+def figures(result):
+    points,_ = constellation(result.config.modulation)
+    fig,axes = plt.subplots(1,2,figsize=(10,4),layout='constrained')
+    for ax,column,title in zip(axes,(1,2),('Antes de ecualizar','Después de ecualizar')):
+        samples = result.constellation[:,column]
+        ax.scatter(samples.real,samples.imag,s=6,alpha=.25,label='Datos recibidos')
+        ax.scatter(points.real,points.imag,marker='x',c='black',s=55,label='Constelación ideal')
+        ax.set(xlabel='I',ylabel='Q',title=title,aspect='equal')
+        ax.grid(alpha=.25)
+    axes[0].legend(fontsize=8)
+    output = {'constelacion':fig}
+    fig,axes = plt.subplots(1,2,figsize=(10,3.8),layout='constrained')
+    p = result.packets
+    axes[0].plot([r['packet'] for r in p],[r['errors_after_fec']/r['wire_bits'] for r in p],'.-')
+    axes[0].set(xlabel='Paquete',ylabel='BER después de FEC',ylim=(0,1))
+    mse = result.pilot_errors
+    window = min(32,len(mse))
+    smooth = np.convolve(mse,np.ones(window)/window,mode='valid') if window else []
+    axes[1].plot(np.arange(len(smooth))+window-1,smooth)
+    axes[1].set(xlabel='Piloto de entrenamiento acumulado',ylabel='Error cuadrático (media móvil)')
+    for ax in axes:
+        ax.grid(alpha=.25)
+    output['errores'] = fig
+    if result.source.kind=='image':
+        original = np.frombuffer(result.source.data,dtype=np.uint8).reshape(result.source.shape)
+        restored = received_image(result)
+        delta = abs(original.astype(float)-restored)
+        fig,axes = plt.subplots(1,3,figsize=(10,3.7),layout='constrained')
+        for ax,a,title in zip(axes,(original,restored,delta),('Original','Recibida (gris: bloque perdido)','Diferencia visual')):
+            ax.imshow(a,cmap='gray',vmin=0,vmax=255)
+            ax.set_title(title,fontsize=9)
+            ax.axis('off')
+        output['imagen'] = fig
+    return output
+
+
+def code_provenance(root, destination):
+    package = root/'tdi'
+    files = list(package.rglob('*.py'))
+    files += [root/name for name in ('app_proyecto_final.py','experiments/proyecto_final.py') if (root/name).exists()]
+    hashes = {}
+    for path in files:
+        relative = path.relative_to(root)
+        data = path.read_bytes()
+        hashes[relative.as_posix()] = hashlib.sha256(data).hexdigest()
+        target = destination/relative
+        target.parent.mkdir(parents=True,exist_ok=True)
+        target.write_bytes(data)
+    def git(*args):
+        try:
+            return subprocess.check_output(['git','-c',f'safe.directory={root.as_posix()}',
+                                            '-C',str(root),*args],stderr=subprocess.DEVNULL,text=True).strip()
+        except (OSError,subprocess.CalledProcessError):
+            return None
+    packages = {}
+    for name in ('numpy','scipy','matplotlib','Pillow','streamlit','scikit-dsp-comm'):
+        try:
+            packages[name] = version(name)
+        except PackageNotFoundError:
+            packages[name] = None
+    return {'python':platform.python_version(),'platform':platform.platform(),'packages':packages,
+            'git_commit':git('rev-parse','HEAD'),'working_tree_dirty':bool(git('status','--porcelain')),
+            'code_sha256':hashes}
+
+
+def save_experiment(result, base, label='experimento'):
+    base = Path(base).resolve()
+    base.mkdir(parents=True,exist_ok=True)
+    safe_label = re.sub(r'[^\w-]+','_',label).strip('_')[:60] or 'experimento'
+    now = datetime.now(ZoneInfo('Europe/Madrid'))
+    name = f'{now:%Y%m%d_%H%M%S}_{safe_label}_{uuid4().hex[:6]}'
+    staging = Path(tempfile.mkdtemp(prefix='.pendiente_',dir=base))
+    # Si hay una interrupción queda la carpeta .pendiente_, identificable como incompleta.
+    write_json(staging/'configuracion.json',{'schema':1,'config':result.config.to_dict()})
+    write_json(staging/'fuente.json',result.source.metadata())
+    (staging/'fuente.bin').write_bytes(result.source.data)
+    (staging/'recibido.bin').write_bytes(result.reconstructed)
+    np.save(staging/'bytes_decodificables.npy',result.valid_bytes,allow_pickle=False)
+    write_json(staging/'metricas.json',result.metrics)
+    write_csv(staging/'metricas.csv',[result.metrics])
+    write_csv(staging/'paquetes.csv',result.packets)
+    write_csv(staging/'entrenamiento.csv',result.chunks)
+    samples = result.constellation
+    write_csv(staging/'constelacion.csv',[dict(index=i,tx_i=float(row[0].real),tx_q=float(row[0].imag),
+        rx_i=float(row[1].real),rx_q=float(row[1].imag),eq_i=float(row[2].real),eq_q=float(row[2].imag))
+        for i,row in enumerate(samples)])
+    write_csv(staging/'pilotos.csv',[{'pilot':i,'squared_error':float(value)} for i,value in enumerate(result.pilot_errors)])
+    if result.source.kind=='text':
+        (staging/'original.txt').write_bytes(result.source.data)
+        (staging/'recibido.txt').write_text(received_text(result),encoding='utf-8')
+    elif result.source.kind=='image':
+        original = np.frombuffer(result.source.data,dtype=np.uint8).reshape(result.source.shape)
+        Image.fromarray(original).save(staging/'original.png')
+        Image.fromarray(received_image(result)).save(staging/'recibida.png')
+        mask = (~result.valid_bytes.reshape(result.source.shape)*255).astype(np.uint8)
+        Image.fromarray(mask).save(staging/'bloques_perdidos.png')
+    for title,fig in figures(result).items():
+        fig.savefig(staging/f'{title}.png',dpi=180)
+        fig.savefig(staging/f'{title}.pdf')
+        plt.close(fig)
+    root = Path(__file__).resolve().parents[2]
+    provenance = code_provenance(root,staging/'codigo')
+    write_json(staging/'entorno.json',provenance)
+    (staging/'requirements-ejecucion.txt').write_text('\n'.join(f'{k}=={v}' for k,v in provenance['packages'].items() if v)+'\n',encoding='utf-8')
+    write_json(staging/'experimento.json',{'schema':1,'label':label,'saved_at':now.isoformat(),
+         'status':'complete','scatter_note':'Hasta 10000 muestras iniciales; resto de métricas usa todos los datos.',
+         'assumptions':['Sincronización y límites de trama conocidos','Canales ocultos por convenio',
+          'Es medio por símbolo de constelación = 1; ruido complejo E|w|²=N0',
+          'Pilotos y guardas cuentan como usos; cabeceras/modelos/CRC cuentan en bits de trama',
+          'Bloque no decodificable es borrado; nunca se repara con la fuente original']})
+    final = base/name
+    staging.rename(final)
+    return final
+
+
+def load_experiment(folder):
+    folder = Path(folder)
+    envelope = json.loads((folder/'configuracion.json').read_text(encoding='utf-8'))
+    if envelope.get('schema')!=1:
+        raise ValueError('Versión de experimento no admitida')
+    meta = json.loads((folder/'fuente.json').read_text(encoding='utf-8'))
+    data = (folder/'fuente.bin').read_bytes()
+    if hashlib.sha256(data).hexdigest()!=meta['sha256']:
+        raise ValueError('La fuente guardada no coincide con su huella')
+    source = Source(data,meta['kind'],tuple(meta['shape']),meta['name'])
+    return source,LinkConfig.from_dict(envelope['config'])
+
+
+def list_experiments(base):
+    base = Path(base)
+    return sorted((p for p in base.glob('*') if p.is_dir() and not p.name.startswith('.')
+                   and (p/'experimento.json').exists()),reverse=True)

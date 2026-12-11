@@ -5,4 +5,12 @@ dependencies:
   - python=3.12
   - numpy
   - matplotlib
+  - scipy
+  - scikit-learn
+  - joblib
   - pytest
+  - pillow
+  - streamlit
+  - pip
+  - pip:
+      - scikit-dsp-comm==2.1.2
