@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-12",
+  "scope": "Arquitectura en columnas y representación gráfica de las unidades de datos",
+  "branch": "proyecto-final",
+  "publication": "Sólo local; sin subida a GitHub",
+  "architecture": {
+    "transmitter": "Columna izquierda, de arriba abajo",
+    "channel": "Conexión horizontal inferior",
+    "receiver": "Columna derecha, de abajo arriba",
+    "highlighted_blocks": [
+      "T3 codificación de fuente",
+      "T6 codificación de canal",
+      "R9 decodificación de fuente",
+      "R6 decodificación de canal",
+      "R12 estimación de canal",
+      "R2 ecualización"
+    ],
+    "hierarchy": "Bloques centrales mayores, azules y con texto en negrita; auxiliares menores y grises",
+    "pilots": "Ramas de estimación y calibración separadas de las muestras de datos",
+    "feedback": "Verificación y validez de decodificación alimentan el control de retransmisiones"
+  },
+  "data_units_example": {
+    "source_bytes": 1424,
+    "packet_bytes": 128,
+    "packets": 12,
+    "last_packet_bytes": 16,
+    "selected_packet": 0,
+    "codec": "huffman",
+    "model_bytes": 75,
+    "payload_bits": 525,
+    "payload_bytes": 66,
+    "source_padding_bits": 3,
+    "header_bytes": 13,
+    "crc_bytes": 4,
+    "frame_bytes": 158,
+    "frame_bits": 1264,
+    "hamming_words": 316,
+    "information_positions_per_word": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "parity_positions_per_word": [
+      5,
+      6,
+      7
+    ],
+    "coded_bits": 2212,
+    "qpsk_symbols": 1106,
+    "fragment_data_symbols": [
+      256,
+      256,
+      256,
+      256,
+      82
+    ],
+    "pilot_symbols_per_fragment": 160,
+    "guard_symbols_per_edge": 16,
+    "first_fragment_total_periods": 448
+  },
+  "example_simulator_validation": {
+    "exact_reconstruction": true,
+    "chunks": 5,
+    "first_fragment_periods": 448,
+    "packet_total_periods": 2066,
+    "hamming_systematic_information_positions": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "hamming_parity_positions": [
+      5,
+      6,
+      7
+    ]
+  },
+  "checks": {
+    "TDI_Proyecto_final_2026-2027": {
+      "captions_and_previous_references": {
+        "figure": 4,
+        "table": 14
+      },
+      "pages": 22,
+      "latex_warnings": 0
+    },
+    "TDI_Proyecto_final_solucion_docente_2026-2027": {
+      "captions_and_previous_references": {
+        "figure": 7,
+        "table": 15
+      },
+      "pages": 17,
+      "latex_warnings": 0
+    }
+  },
+  "configuration_coverage": "32/32",
+  "html": {
+    "self_contained_figures": 2,
+    "numbered_tables": 11,
+    "both_svgs_in_code_snapshot": true
+  },
+  "validation": [
+    "11 passed in 18.86s: tests/test_project_color_help.py",
+    "Ejemplo contrastado con encode_frame, hamming_encode y simulate",
+    "PDF compilados en dos pasadas y revisados visualmente; sin avisos de referencias ni desbordamientos",
+    "Algoritmos y condiciones de los casos sin cambios"
+  ],
+  "artifacts": {
+    "Guion_Proyecto_final.pdf": {
+      "pages": 22,
+      "sha256": "3b5d64ec7fbd909832830c183df57880008726149f28077e16be02e1cb3167d3"
+    },
+    "Resolucion_docente_Proyecto_final.pdf": {
+      "pages": 17,
+      "sha256": "02257cf1b6fc4b1c8a890024861e6fa1dbf1f57e07c34e9f71c921a18642a647"
+    }
+  }
+}

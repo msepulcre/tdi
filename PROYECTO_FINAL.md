@@ -21,13 +21,26 @@ En el diagrama, bloque significa una función del sistema. Un bloque de
 entrenamiento es un conjunto de pilotos; `source_block_bytes` significa tamaño
 del paquete original, no longitud de trama ni número de símbolos.
 
+La figura siguiente sigue el primer paquete de 128 bytes del texto de 1424 bytes.
+Con Huffman se obtienen 525 bits de contenido, almacenados en 66 bytes con tres
+bits de relleno, y un modelo de 75 bytes. Cabecera y CRC completan una trama de
+158 bytes. Hamming (7,4) genera 2212 bits y QPSK, 1106 símbolos de datos. El
+máximo de 256 símbolos entre entrenamientos produce cinco fragmentos. Sólo se
+desarrolla el primero, con 160 pilotos y dos guardas de 16 períodos. Cada nivel
+utiliza su propia escala; las longitudes se calculan con el código proporcionado.
+
+![De la fuente a paquetes, tramas, palabras de código y fragmentos de transmisión](docs/unidades_proyecto_final.svg)
+
 El receptor utiliza los pilotos para ajustar sus parámetros y ecualiza las
 observaciones. Demodula, desaleatoriza, desentrelaza y decodifica el código de
 canal. Después verifica la integridad, interpreta la cabecera, decodifica la
 fuente y reensambla los paquetes en sus posiciones. El destino representa los
 bytes reconstruidos y la máscara de entrega. El diagrama siguiente distingue
-cada función; A y B conectan filas consecutivas, y las flechas discontinuas
-representan ajuste y control.
+cada función. El transmisor desciende por la columna izquierda; el canal conecta
+con el receptor, que asciende por la derecha. Las funciones centrales de fuente,
+canal, estimación y ecualización se destacan en azul y con mayor tamaño. Las
+flechas discontinuas representan ajuste y control. Los pilotos alimentan la
+estimación y calibración; los datos recibidos llegan directamente al ecualizador.
 
 ![Arquitectura funcional del enlace: funciones de transmisión, recepción y control](docs/cadena_proyecto_final.svg)
 
