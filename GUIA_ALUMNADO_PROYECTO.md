@@ -34,8 +34,9 @@ El guion y el manual describen la entrada y salida de cada bloque por separado.
 La sección 3.2 del guion especifica las opciones de fuente, tamaño de paquete,
 compresión, código corrector, modulación, canal, receptor, pilotos y retransmisiones.
 La cabecera y la comprobación CRC32 tienen formato fijo; el código corrector se
-selecciona de manera independiente. Los modelos de compresión se generan
-automáticamente y su coste se transmite y contabiliza.
+selecciona de manera independiente. La información auxiliar de compresión permite reconstruir el diccionario o las
+frecuencias necesarias para decodificar. Se genera automáticamente y su coste
+se transmite y contabiliza. El retorno actúa sobre la trama pendiente de confirmación.
 
 En **Configurar** se seleccionan parámetros y **Transmitir** ejecuta la simulación.
 **Destino**, **Diagnóstico**, **Ensayos** y **Evaluar** permiten examinar, guardar y

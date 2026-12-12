@@ -1,6 +1,6 @@
 """Ayudas breves compartidas por los controles y el manual HTML."""
 FIELD_HELP = {
-    'compression': 'Reduce redundancia antes de proteger. Huffman y aritmética envían su modelo por bloque; LZ77 usa literales y referencias. El coste neto incluye estos datos y puede superar el de no comprimir.',
+    'compression': 'Codifica cada paquete de fuente por separado. Huffman y aritmética envían símbolos y frecuencias como información auxiliar de decodificación. En Huffman permiten reconstruir el diccionario. LZ77 incluye literales y referencias. El coste total puede superar el de no comprimir.',
     'source_block_bytes': 'Bytes de la fuente original en cada paquete, antes de comprimir y añadir cabecera/CRC/FEC. Bloques grandes amortizan cabeceras; un fallo afecta a más información. En RGB cada píxel ocupa tres bytes (R, G, B).',
     'lz_window': 'Máxima distancia hacia atrás para buscar coincidencias LZ77 dentro del bloque. No conserva un diccionario entre paquetes. Una ventana mayor puede encontrar más repeticiones, con más trabajo de búsqueda.',
     'coding': 'Protección posterior a la compresión. Hamming corrige un error por palabra; SECDED añade detección de dos errores; convolucional usa Viterbi. La redundancia consume símbolos. La detección no garantiza corregir un paquete.',

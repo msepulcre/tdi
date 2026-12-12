@@ -1,0 +1,66 @@
+{
+  "date": "2026-12-12",
+  "scope": "Explicación inicial de la arquitectura, terminología de compresión, interfaces y retorno de la trama pendiente",
+  "branch": "proyecto-final",
+  "publication": "Sólo local; sin subida a GitHub",
+  "ordering": [
+    "explicación ampliada del transmisor y receptor",
+    "arquitectura con interfaces etiquetadas",
+    "tabla de unidades",
+    "representación gráfica de las unidades"
+  ],
+  "compression_terms": {
+    "term": "información auxiliar para la decodificación",
+    "notation": "A_i",
+    "huffman": "símbolos y frecuencias para reconstruir el código o diccionario",
+    "arithmetic": "frecuencias para reproducir los intervalos",
+    "lz77": "literales y referencias, sin tabla adicional independiente"
+  },
+  "feedback": {
+    "logical_target": "trama pendiente junto a la salida de T5",
+    "retained_objects": [
+      "trama F_i",
+      "símbolos de datos s_i"
+    ],
+    "implementation": "reutiliza los símbolos ya calculados y continúa desde T10 con nuevos pilotos; no cambia el motor de simulación"
+  },
+  "checks": {
+    "TDI_Proyecto_final_2026-2027": {
+      "captions_and_previous_references": {
+        "figure": 4,
+        "table": 14
+      },
+      "pages": 22,
+      "latex_warnings": 0
+    },
+    "TDI_Proyecto_final_solucion_docente_2026-2027": {
+      "captions_and_previous_references": {
+        "figure": 7,
+        "table": 15
+      },
+      "pages": 17,
+      "latex_warnings": 0
+    }
+  },
+  "configuration_coverage": "32/32",
+  "html": {
+    "embedded_numbered_figures": 2,
+    "numbered_tables": 11
+  },
+  "validation": [
+    "11 passed in 15.10s: tests/test_project_color_help.py",
+    "Todas las figuras y tablas con título y referencia previa",
+    "PDF revisados visualmente; sin avisos de desbordamiento ni referencias",
+    "Orden y punto de reintento contrastados con simulation.py; algoritmos y resultados numéricos sin cambios"
+  ],
+  "artifacts": {
+    "Guion_Proyecto_final.pdf": {
+      "pages": 22,
+      "sha256": "98f5267761d9922f4d9d1ecfa001785729c8a8bdbd600305ed1bea19942bad5c"
+    },
+    "Resolucion_docente_Proyecto_final.pdf": {
+      "pages": 17,
+      "sha256": "4159bd78f767a0a8dbce242ed5fa890ba48d2dfe97dbcecfd6369a8d6bbba205"
+    }
+  }
+}

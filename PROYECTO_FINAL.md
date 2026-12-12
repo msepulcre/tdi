@@ -1,66 +1,52 @@
 # Diseño de un sistema de comunicaciones
 
-## Arquitectura funcional y unidades de información
+## Arquitectura de transmisión y recepción
+La figura 1 presenta el recorrido de la información desde la fuente hasta el destino. El transmisor se organiza de arriba abajo en la columna izquierda; el canal conecta con el receptor, que se recorre de abajo arriba en la derecha. Se destacan las funciones de codificación y decodificación de fuente y canal, estimación y ecualización. Las etiquetas de las flechas identifican las representaciones que se intercambian entre las etapas principales. Las flechas discontinuas transportan información de ajuste o control.
 
-El transmisor convierte la fuente en bytes y la divide en paquetes. Cada paquete
-se comprime de manera independiente. Se reúne su cabecera con el modelo y los
-datos comprimidos, se añade el CRC y se codifica la trama resultante. Después se
-entrelaza, aleatoriza y modula. Los símbolos se dividen en fragmentos, cada uno
-con sus propios pilotos y guardas. La tabla siguiente distingue estas unidades.
+### Transmisor.
+La fuente de información (T1) convierte el texto, los píxeles de una imagen o la telemetría en una secuencia de fuente, es decir, una cadena de bytes. La paquetización (T2) la divide, manteniendo su orden, en paquetes de fuente P_i de hasta un número configurable de bytes; el último puede ser más corto. La codificación de fuente (T3) se aplica de forma independiente a cada paquete y produce su contenido comprimido C_i.
+
+Algunos codificadores necesitan además **información auxiliar para la decodificación**, que se denota A_i. Son los datos que permiten al receptor interpretar el código de compresión utilizado en ese paquete. En Huffman, esta implementación transmite los símbolos y sus frecuencias, a partir de los cuales el receptor reconstruye el código o diccionario de palabras binarias. En codificación aritmética, las frecuencias permiten reproducir los intervalos de decodificación. LZ77 incluye literales y referencias dentro del contenido comprimido y reconstruye su diccionario al decodificar; no necesita una tabla adicional transmitida por separado. La información auxiliar A_i puede, por tanto, estar vacía y su longitud cuenta en el coste de transmisión.
+
+La inserción de cabecera (T4) reúne la identificación del codificador, las longitudes necesarias, la información auxiliar y el contenido comprimido en un cuerpo de trama. T5 añade el control de integridad para que el receptor pueda detectar alteraciones del conjunto. Así se obtiene una trama F_i por paquete de fuente. En el modo con retransmisiones, la trama permanece pendiente hasta que el receptor confirma su aceptación o se agotan los intentos permitidos.
+
+La codificación de canal (T6) transforma los bits de la trama en bits protegidos. En los códigos por bloques, se forman palabras de código y se completa la última si es necesario. El entrelazado (T7) cambia el orden de los bits y la aleatorización (T8) aplica una secuencia reversible; ninguna de estas dos operaciones añade redundancia. La modulación (T9) convierte los bits en símbolos de datos s_i. T10 divide esta secuencia en fragmentos de transmisión, también llamados segmentos de símbolos, para limitar la separación entre entrenamientos. T11 incorpora pilotos conocidos y guardas a cada fragmento. Los fragmentos pertenecen a la misma trama: no se vuelven a comprimir ni reciben nuevas cabeceras o comprobaciones de integridad.
+
+### Receptor.
+El canal transforma los símbolos transmitidos en observaciones complejas recibidas. R1 identifica las posiciones de pilotos y datos. La estimación del canal (R12) utiliza los pilotos recibidos y sus valores conocidos para obtener los coeficientes del canal y el desplazamiento aditivo. La ecualización (R2) utiliza el entrenamiento para ajustar un filtro y recuperar estimaciones de los símbolos de datos, compensando las distorsiones del canal. La estimación entrega parámetros al receptor; las muestras de datos siguen la conexión directa hacia el ecualizador.
+
+La demodulación (R3) produce bits decididos o valores de confianza (LLR). En este último caso, R13 calibra la ganancia y la perturbación efectiva utilizando pilotos ecualizados reservados para esa función. R4 deshace la aleatorización y R5 restituye el orden de los bits anterior al entrelazado. La decodificación de canal (R6) procesa la secuencia completa correspondiente a la trama, intenta corregir sus errores y devuelve los bits estimados de F_i. No se decodifica cada fragmento como si fuera una trama independiente.
+
+R7 comprueba la integridad de la trama recibida. R8 interpreta su cabecera y separa el contenido comprimido C_i y la información auxiliar A_i, junto con sus longitudes. La decodificación de fuente (R9) reconstruye el paquete de fuente utilizando esos datos. R10 sitúa cada paquete reconstruido en su posición dentro de la secuencia de fuente, conservando los huecos de los paquetes no entregados. Finalmente, R11 representa la secuencia reconstruida como texto, imagen o telemetría e identifica las pérdidas mediante su máscara de entrega.
+
+El control de entrega recibe el resultado de integridad y comprueba también la validez de la cabecera, la decodificación de fuente y el estado del receptor. Si procede repetir, solicita la misma trama pendiente, representada junto a la salida de T5. En la implementación se conservan también sus símbolos modulados: reutilizarlos evita recalcular las etapas anteriores y la ejecución continúa en T10 con nuevos pilotos. Se repite la trama completa, no sólo el fragmento que haya fallado. La comparación con la fuente original se reserva al evaluador y no decide la confirmación.
+
+![Arquitectura del enlace: representaciones de datos y control de la trama pendiente](docs/cadena_proyecto_final.svg)
+
+El simulador supone conocidos el ritmo de símbolo, los límites y longitudes de las transmisiones y la posición de cada paquete. El tipo y las dimensiones de la fuente se fijan en el escenario; no forman parte de la cabecera. La cabecera, la información auxiliar de compresión, el contenido comprimido y su control de integridad sí atraviesan el canal.
+
+### Unidades de información.
+Las representaciones introducidas al recorrer la arquitectura se resumen en la tabla siguiente. La secuencia de fuente, el paquete de fuente, el contenido comprimido, la trama, la palabra de código y el fragmento de transmisión designan unidades distintas, con longitudes que cambian a lo largo del enlace.
 
 | Unidad | Significado |
 |---|---|
-| Fuente | Cadena completa de N bytes que representa el texto, los píxeles o el CSV |
-| Paquete de fuente P_i | Hasta B bytes originales consecutivos; el último puede ser menor |
-| Contenido comprimido C_i | Representación de un paquete, con modelo M_i cuando corresponde |
-| Trama F_i | Cabecera, modelo, contenido comprimido y CRC; una por paquete |
-| Palabra de código | Unidad del código corrector; una trama puede contener muchas |
-| Fragmento | Parte de los símbolos de datos de una trama; recibe pilotos y guardas propios |
+| Secuencia de fuente | Cadena ordenada de N bytes que representa el texto, los píxeles o la telemetría completos. |
+| Paquete de fuente | Porción consecutiva de la secuencia original, de hasta B bytes. Se denota P_i. El último puede contener menos de B bytes. |
+| Contenido comprimido | Representación C_i de un único paquete P_i, acompañada por la información auxiliar de decodificación A_i cuando se necesita. Su longitud puede ser mayor que la original. |
+| Trama | Secuencia F_i formada por cabecera, información auxiliar de compresión, contenido comprimido y control de integridad. Hay una trama por paquete de fuente. |
+| Palabra de código | Unidad sobre la que opera el código corrector. Una trama puede contener muchas palabras de código; una palabra no es un paquete. |
+| Fragmento de transmisión | Parte de los símbolos de datos de una trama. Se transmite con sus propios pilotos y guardas. Una trama puede requerir varios fragmentos. |
 
-En el diagrama, bloque significa una función del sistema. Un bloque de
-entrenamiento es un conjunto de pilotos; `source_block_bytes` significa tamaño
-del paquete original, no longitud de trama ni número de símbolos.
+En el diagrama, **bloque** designa una función del sistema. Para las unidades de datos se utilizarán los términos de la tabla. Un bloque de entrenamiento es un conjunto de pilotos, mientras que el campo `source_block_bytes` de las configuraciones indica el tamaño del paquete de fuente.
 
-La figura siguiente sigue el primer paquete de 128 bytes del texto de 1424 bytes.
-Con Huffman se obtienen 525 bits de contenido, almacenados en 66 bytes con tres
-bits de relleno, y un modelo de 75 bytes. Cabecera y CRC completan una trama de
-158 bytes. Hamming (7,4) genera 2212 bits y QPSK, 1106 símbolos de datos. El
-máximo de 256 símbolos entre entrenamientos produce cinco fragmentos. Sólo se
-desarrolla el primero, con 160 pilotos y dos guardas de 16 períodos. Cada nivel
-utiliza su propia escala; las longitudes se calculan con el código proporcionado.
+La figura 2 representa estas transformaciones siguiendo el primer paquete del texto de 1424 bytes, con paquetes de hasta 128 bytes. Se utiliza Huffman para mostrar tanto el contenido comprimido como la información auxiliar que debe acompañarlo. Sus longitudes se han obtenido con el codificador proporcionado: 525 bits de contenido, almacenados en 66 bytes, y 75 bytes de información auxiliar para reconstruir el diccionario. Con cabecera y CRC se forma una trama de 158 bytes. Hamming (7,4) y QPSK producen después 1106 símbolos de datos, que se dividen en cinco fragmentos.
 
-![De la fuente a paquetes, tramas, palabras de código y fragmentos de transmisión](docs/unidades_proyecto_final.svg)
+Cada paquete de fuente origina su propia trama; los fragmentos de una misma trama no incorporan nuevas cabeceras ni CRC. En el último nivel de la figura sólo se desarrolla el primer fragmento, con sus pilotos y guardas. Las barras tienen escalas independientes entre niveles; las cifras indican las longitudes reales. El anexo desarrolla otro ejemplo, sin compresión, para comprobar el balance completo de duración.
 
-El receptor utiliza los pilotos para ajustar sus parámetros y ecualiza las
-observaciones. Demodula, desaleatoriza, desentrelaza y decodifica el código de
-canal. Después verifica la integridad, interpreta la cabecera, decodifica la
-fuente y reensambla los paquetes en sus posiciones. El destino representa los
-bytes reconstruidos y la máscara de entrega. El diagrama siguiente distingue
-cada función. El transmisor desciende por la columna izquierda; el canal conecta
-con el receptor, que asciende por la derecha. Las funciones centrales de fuente,
-canal, estimación y ecualización se destacan en azul y con mayor tamaño. Las
-flechas discontinuas representan ajuste y control. Los pilotos alimentan la
-estimación y calibración; los datos recibidos llegan directamente al ecualizador.
+![Transformación de bytes de fuente en paquetes, tramas, palabras de código y fragmentos](docs/unidades_proyecto_final.svg)
 
-![Arquitectura funcional del enlace: funciones de transmisión, recepción y control](docs/cadena_proyecto_final.svg)
-
-La verificación de integridad envía su resultado al control de entrega. La
-aceptación exige además estructura, longitud y decodificación válidas, sin
-fallos detectados del receptor ni errores dobles no corregibles en SECDED.
-Una retransmisión repite todos los símbolos de datos de la trama con pilotos
-nuevos. El original sólo interviene en el evaluador para calcular métricas.
-
-Se suponen conocidos los límites, longitudes y posiciones de las transmisiones,
-así como el tipo y dimensiones de la fuente. La cabecera no transmite un número
-de secuencia ni las dimensiones RGB. La longitud esperada de cada paquete se
-utiliza también para rechazar una reconstrucción de tamaño incompatible.
-
-## Funciones, entradas, salidas y opciones de configuración
-
-Cada función se describe por separado. Sus identificadores T y R corresponden
-al diagrama. Los bloques inversos utilizan las elecciones del transmisor y los
-elementos fijos no ofrecen controles independientes. Los casos imponen parte
-de estos valores.
+## Parámetros de diseño y opciones de configuración
+Cada apartado describe una función del diagrama, su entrada, su salida y las decisiones disponibles. Los valores se seleccionan en Configurar, salvo los controles del experimento. Los casos fijan parte de ellos. Los bloques inversos utilizan las elecciones correspondientes del transmisor y los elementos de formato fijo no tienen un control independiente.
 
 ### Fuente de información (T1)
 La entrada es un texto, una imagen o una tabla de telemetría. La salida es una **cadena de bytes**, todavía sin dividir en paquetes. El texto y el CSV se representan en UTF-8. Una imagen se convierte en píxeles RGB de un byte por componente, en orden R, G, B y por filas; se transmiten sus píxeles, no el contenedor PNG o JPEG. El tipo y las dimensiones de la fuente se conservan para representarla en el destino.
@@ -73,26 +59,27 @@ La entrada es la secuencia completa de N bytes. La salida es una **colección or
 El diseñador elige **Bytes originales por paquete**, entre 8 y 1024. Esta decisión se aplica antes de comprimir: una imagen puede quedar dividida en medio de un píxel. No determina directamente el número de bits protegidos ni de símbolos transmitidos. El procesamiento posterior se aplica por separado a cada paquete, conservando su orden.
 
 ### Codificación de fuente (T3)
-La entrada es un paquete original P_i. La salida es su representación comprimida C_i, su longitud útil en bits y, cuando corresponde, un modelo M_i que permitirá decodificarla. La operación se aplica **independientemente a cada paquete**, no al archivo completo ni a una lista concatenada. La tabla de este apartado resume las elecciones disponibles.
+La entrada es un paquete original P_i. La salida es su representación comprimida C_i, su longitud útil en bits y, cuando corresponde, información auxiliar A_i que permitirá decodificarla. La operación se aplica **independientemente a cada paquete**, no al archivo completo ni a una lista concatenada. La tabla siguiente resume las elecciones disponibles.
 
-Huffman y aritmética producen secuencias de bits que se almacenan en bytes, completando el último cuando es necesario. Se conserva la longitud útil para retirar ese relleno. Sus modelos contienen los símbolos presentes y sus frecuencias. LZ77 produce literales y referencias, sin una tabla adicional de frecuencias. Los modelos y rellenos se contabilizan; comprimir no garantiza reducir la longitud total.
+Huffman y aritmética producen secuencias de bits que se almacenan en bytes, completando el último cuando es necesario. Se conserva la longitud útil para retirar ese relleno. La información auxiliar contiene los símbolos presentes y sus frecuencias. LZ77 produce literales y referencias, sin una tabla adicional de frecuencias. La información auxiliar y los rellenos se contabilizan; comprimir no garantiza reducir la longitud total.
 
 | Parámetro | Opciones y significado |
 |---|---|
-| Algoritmo | Sin compresión, Huffman, aritmética o LZ77. Sin compresión, el contenido coincide con el paquete original y no hay modelo adicional. |
+| Algoritmo | Sin compresión, Huffman, aritmética o LZ77. Sin compresión, el contenido coincide con el paquete original y no hay información auxiliar adicional. |
 | Ventana LZ77 | Entre 1 y 65535 bytes de distancia máxima de búsqueda dentro del paquete. Sólo actúa con LZ77; no se conserva diccionario entre paquetes. |
 
 ### Inserción de cabecera (T4)
-La entrada es el contenido C_i, su modelo M_i y las longitudes necesarias para interpretarlos. La salida es un **cuerpo de trama en bytes**, formado en este orden por cabecera, modelo y contenido. Este bloque reúne los campos; no comprime ni añade capacidad de corrección.
+La entrada es el contenido C_i, su información auxiliar A_i y las longitudes necesarias para interpretarlos. La salida es un **cuerpo de trama en bytes**, formado en este orden por cabecera, información auxiliar y contenido. Este bloque reúne los campos; no comprime ni añade capacidad de corrección.
 
-La cabecera tiene **13 bytes y formato fijo**: identificador de formato, codificador de fuente utilizado, longitud original del paquete, longitud del modelo en bytes y longitud útil del contenido en bits. El modelo puede tener longitud cero. No contiene un número de secuencia ni las dimensiones de la imagen. El panel no permite editar sus campos ni su longitud.
+La cabecera tiene **13 bytes y formato fijo**: identificador de formato, codificador de fuente utilizado, longitud original del paquete, longitud de la información auxiliar en bytes y longitud útil del contenido en bits. La información auxiliar puede tener longitud cero. No contiene un número de secuencia ni las dimensiones de la imagen. El panel no permite editar sus campos ni su longitud.
 
 ### Adición del control de integridad (T5)
 La entrada es el cuerpo de trama. La salida es la **trama completa** F_i: se calcula CRC32 sobre todos los bytes del cuerpo y se añaden sus cuatro bytes al final. Por tanto,
-`F_i = cabecera | M_i | C_i | CRC32`, donde | indica concatenación. El cálculo incluye también la cabecera y el modelo; el CRC permite detectar errores en esos campos, pero no corregirlos. Su algoritmo y sus 4 bytes son fijos y se mantienen al cambiar el código corrector de canal.
+`F_i = cabecera | A_i | C_i | CRC32`,
+donde | indica concatenación. El cálculo incluye también la cabecera y la información auxiliar; el CRC permite detectar errores en esos campos, pero no corregirlos. Su algoritmo y sus 4 bytes son fijos y se mantienen al cambiar el código corrector de canal.
 
 ### Codificación de canal (T6)
-La entrada son los bits que representan los bytes de una trama completa, incluido el CRC. La salida es una secuencia de **bits codificados para esa trama**. Con un código por bloques, la trama se divide en las palabras que requiera el código, añadiendo relleno al final. Con un código convolucional se procesa su secuencia de bits y se añaden los bits de terminación necesarios. El estado se inicia para cada trama; no se codifican varios paquetes como una única secuencia continua. La tabla de este apartado resume los parámetros del codificador.
+La entrada son los bits que representan los bytes de una trama completa, incluido el CRC. La salida es una secuencia de **bits codificados para esa trama**. Con un código por bloques, la trama se divide en las palabras que requiera el código, añadiendo relleno al final. Con un código convolucional se procesa su secuencia de bits y se añaden los bits de terminación necesarios. El estado se inicia para cada trama; no se codifican varios paquetes como una única secuencia continua. La tabla siguiente resume los parámetros del codificador.
 
 | Parámetro | Opciones y significado |
 |---|---|
@@ -113,7 +100,7 @@ No tiene un control independiente en el panel. La secuencia queda determinada po
 ### Modulación (T9)
 La entrada es la secuencia binaria aleatorizada de una trama. La salida es una **secuencia de símbolos complejos de datos** s_i. Si el número de bits no completa el último grupo de modulación, se añade relleno y se registra su longitud para retirarlo en recepción. Aquí todavía no se insertan pilotos ni guardas.
 
-La tabla de este apartado resume las modulaciones. Todas tienen energía media de símbolo E_s=1. Se comparan a igual E_s/N_0; cambiar la modulación cambia la duración y la energía total necesarias para transportar la misma fuente.
+La tabla siguiente resume las modulaciones. Todas tienen energía media de símbolo E_s=1. Se comparan a igual E_s/N_0; cambiar la modulación cambia la duración y la energía total necesarias para transportar la misma fuente.
 
 | Parámetro | Opciones y significado |
 |---|---|
@@ -127,7 +114,7 @@ La entrada es s_i, con todos los símbolos de datos de una trama. La salida es u
 El diseñador fija el **Máximo de símbolos de datos entre entrenamientos**, entre 8 y 65536. Una trama de 1015 símbolos y L=256 produce fragmentos de 256, 256, 256 y 247 símbolos. La codificación de canal abarca la trama completa y no se reinicia al pasar de un fragmento al siguiente.
 
 ### Inserción de pilotos y guardas (T11)
-La entrada es un fragmento de símbolos de datos. La salida es el vector complejo que se aplica al canal, en el orden **guarda inicial, pilotos, datos y guarda final**. La tabla de este apartado distingue las cantidades elegidas de las calculadas automáticamente. Los pilotos son símbolos QPSK conocidos de energía unitaria, también cuando los datos usan otra modulación. Las guardas contienen ceros.
+La entrada es un fragmento de símbolos de datos. La salida es el vector complejo que se aplica al canal, en el orden **guarda inicial, pilotos, datos y guarda final**. La tabla siguiente distingue las cantidades elegidas de las calculadas automáticamente. Los pilotos son símbolos QPSK conocidos de energía unitaria, también cuando los datos usan otra modulación. Las guardas contienen ceros.
 
 Los pilotos de calibración blanda son una parte del presupuesto total de pilotos; no se suman a él. El programa comprueba que queden suficientes observaciones para ajustar y calibrar. Cada retransmisión genera pilotos nuevos.
 
@@ -138,7 +125,7 @@ Los pilotos de calibración blanda son una parte del presupuesto total de piloto
 | Longitud de guarda | Automática: g=max(16,M+Lh+D) períodos en cada extremo. M es la longitud del ecualizador, Lh la memoria estimada y D el retardo. No se selecciona directamente. |
 
 ### Canal de comunicaciones
-La entrada es el vector de símbolos transmitidos, incluidos pilotos y guardas. La salida es un **vector de observaciones complejas** de la misma longitud, afectado por el modelo de canal y el ruido seleccionado. Los escenarios con memoria conservan su estado entre fragmentos e intentos. La tabla de este apartado resume las condiciones configurables; cada caso impone parte de ellas.
+La entrada es el vector de símbolos transmitidos, incluidos pilotos y guardas. La salida es un **vector de observaciones complejas** de la misma longitud, afectado por el modelo de canal y el ruido seleccionado. Los escenarios con memoria conservan su estado entre fragmentos e intentos. La tabla siguiente resume las condiciones configurables; cada caso impone parte de ellas.
 
 | Parámetro | Opciones y significado |
 |---|---|
@@ -155,7 +142,7 @@ La entrada son las observaciones complejas recibidas de un fragmento. La salida 
 No hay un control de adquisición o sincronización: sus límites se suponen conocidos. Este bloque **no elimina físicamente todo el contexto antes de ecualizar**, pues las ventanas del filtro pueden incluir muestras de las regiones adyacentes.
 
 ### Estimación del canal (R12)
-Las entradas son las muestras de entrenamiento recibidas y los pilotos transmitidos conocidos. Las salidas son los coeficientes estimados del canal, un desplazamiento aditivo estimado y la potencia residual del ajuste. Son **parámetros del receptor**, no una nueva secuencia de datos. Por eso R12 aparece como una rama auxiliar del diagrama, separada de la ecualización. La tabla de este apartado resume sus opciones.
+Las entradas son las muestras de entrenamiento recibidas y los pilotos transmitidos conocidos. Las salidas son los coeficientes estimados del canal, un desplazamiento aditivo estimado y la potencia residual del ajuste. Son **parámetros del receptor**, no una nueva secuencia de datos. Por eso R12 aparece como una rama auxiliar del diagrama, separada de la ecualización. La tabla siguiente resume sus opciones.
 
 | Parámetro | Opciones y significado |
 |---|---|
@@ -166,7 +153,7 @@ Las entradas son las muestras de entrenamiento recibidas y los pilotos transmiti
 ### Ecualización (R2)
 La entrada principal son las observaciones complejas; la salida es una estimación compleja de cada símbolo de datos. El ecualizador utiliza pilotos para ajustar sus pesos. Además recibe el desplazamiento estimado por R12 y, en los métodos que lo requieren, el modelo de canal y su potencia residual. LS ajusta sus pesos directamente con pilotos; no construye su filtro a partir de los coeficientes estimados del canal.
 
-La tabla de este apartado resume las elecciones. Los pesos se mantienen durante los datos de cada fragmento; LMS y NLMS conservan sus pesos entre entrenamientos. El retardo de decisión determina la alineación de los símbolos recuperados.
+La tabla siguiente resume las elecciones. Los pesos se mantienen durante los datos de cada fragmento; LMS y NLMS conservan sus pesos entre entrenamientos. El retardo de decisión determina la alineación de los símbolos recuperados.
 
 | Parámetro | Opciones y significado |
 |---|---|
@@ -202,12 +189,12 @@ La entrada son los bytes estimados de una trama, incluido su CRC. Se calcula de 
 No hay un umbral de CRC configurable. Este resultado se envía al control de entrega. En Visualizar errores se permite intentar la interpretación y descompresión aunque falle el CRC. En entrega con retransmisiones, un CRC incorrecto impide aceptar el paquete. Un CRC válido tampoco demuestra exactitud absoluta: un error no detectado sólo se reconocería al comparar con la fuente en el evaluador.
 
 ### Lectura de cabecera (R8)
-La entrada es el cuerpo recibido. La salida separa el identificador de codificador, el modelo de fuente y el contenido comprimido, junto con sus longitudes. Se comprueban el identificador de formato, los límites y la coherencia de las longitudes. Una cabecera inválida impide interpretar el paquete aunque el CRC resultase válido.
+La entrada es el cuerpo recibido. La salida separa el identificador de codificador, la información auxiliar de compresión y el contenido comprimido, junto con sus longitudes. Se comprueban el identificador de formato, los límites y la coherencia de las longitudes. Una cabecera inválida impide interpretar el paquete aunque el CRC resultase válido.
 
 No hay una elección independiente: utiliza el formato fijo de T4. La longitud útil en bits permite retirar el relleno con el que se almacenó el contenido comprimido en bytes.
 
 ### Decodificación de fuente (R9)
-La entrada es el contenido comprimido de **un único paquete**, su modelo y las longitudes leídas de la cabecera. La salida es el paquete de bytes reconstruido, o una indicación de que no se ha podido decodificar. La longitud debe coincidir con la longitud original esperada del paquete.
+La entrada es el contenido comprimido de **un único paquete**, su información auxiliar y las longitudes leídas de la cabecera. La salida es el paquete de bytes reconstruido, o una indicación de que no se ha podido decodificar. La longitud debe coincidir con la longitud original esperada del paquete.
 
 El algoritmo se obtiene de la cabecera; no se elige un segundo compresor independiente en el receptor. El bloque no puede consultar los bytes originales para corregir contenido dañado. Si la estructura permite descomprimirlo, el modo Visualizar errores puede mostrar un paquete incorrecto; si no lo permite, se marca como no entregado.
 
@@ -222,7 +209,7 @@ Las entradas son la secuencia reconstruida, la máscara de entrega y el tipo y d
 No hay una decisión de diseño independiente en este bloque. Se consultan la reconstrucción y la máscara conjuntamente: un píxel gris marcado como perdido no es información recuperada correctamente.
 
 ### Control de entrega y retransmisiones
-Las entradas de control son el resultado de R7 y las comprobaciones de estructura, decodificación y estado del receptor. La salida es una confirmación o solicitud de repetición y la decisión de entregar o abandonar el paquete. La tabla de este apartado resume las opciones. El transmisor conserva los símbolos de datos de la trama para repetirlos desde T10 con nuevos pilotos; cada intento se decodifica de forma independiente, sin combinar copias.
+Las entradas de control son el resultado de R7 y las comprobaciones de estructura, decodificación y estado del receptor. La salida es una confirmación o solicitud de repetición y la decisión de entregar o abandonar el paquete. La tabla siguiente resume las opciones. El control actúa sobre la trama pendiente situada junto a T5. En el código se conservan también sus símbolos de datos para repetirlos desde T10 con nuevos pilotos; cada intento se decodifica de forma independiente, sin combinar copias.
 
 El retorno se modela ideal, sin errores ni pérdidas. Su duración y espera se contabilizan tras cada intento, incluido el último, y hacen avanzar el reloj del canal. La política no utiliza la comparación con la fuente original.
 
@@ -284,7 +271,7 @@ final del manual deriva cada suma de datos, pilotos y guardas.
   Texto a transmitir y seleccionar Texto; comprobar los 1424 bytes de la fuente.
 
 El tamaño configurable es el número de bytes originales por paquete (8–1024).
-Las cabeceras, modelos y redundancia pueden producir una trama mucho mayor.
+Las cabeceras, la información auxiliar y la redundancia pueden producir una trama mucho mayor.
 Huffman y aritmética envían por bloque su alfabeto y frecuencias; LZ77 envía
 literales y referencias, sin una segunda etapa de Huffman. Las longitudes reales
 de todos estos datos cuentan en el rendimiento. Es posible que no compriman.
@@ -529,7 +516,7 @@ Los resúmenes se conservan en `resultados/proyecto_final/evaluaciones/`, con
 - Error de paquete: bloque original no entregado exactamente al acabar. Leer
   junto con `first_attempt_packet_error_rate`, que mide el resultado inicial.
 - Goodput: bits originales de bloques exactamente recuperados / usos totales.
-- Ratio neto de fuente: bits de trama **del primer envío**, incluidos modelos,
+- Ratio neto de fuente: bits de trama **del primer envío**, incluida la información auxiliar,
   cabeceras y CRC, divididos por bits originales; mayor que uno es expansión.
   No cambia por repetir. `wire_bits_including_metadata` sí acumula los reenvíos.
 - BER de fuente y MSE de imagen condicionados a datos entregados: leerlos
