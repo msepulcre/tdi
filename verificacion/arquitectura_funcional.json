@@ -1,0 +1,116 @@
+{
+  "date": "2026-12-12",
+  "scope": "Separación funcional de la arquitectura, entradas y salidas y numeración de figuras y tablas",
+  "branch": "proyecto-final",
+  "publication": "Sólo local; sin subida a GitHub",
+  "data_units": [
+    "secuencia de bytes",
+    "paquete de fuente",
+    "contenido comprimido y modelo",
+    "cuerpo de trama",
+    "trama con CRC",
+    "palabra de código",
+    "símbolos de datos",
+    "fragmento de transmisión"
+  ],
+  "functional_blocks": {
+    "transmitter": 11,
+    "receiver_main_path": 11,
+    "receiver_auxiliary": [
+      "estimación del canal",
+      "calibración LLR"
+    ],
+    "other": [
+      "canal de comunicaciones",
+      "control de entrega y retransmisiones",
+      "control del experimento"
+    ]
+  },
+  "configuration_fields_documented": [
+    "calibration_symbols",
+    "channel",
+    "channel_estimator",
+    "channel_memory",
+    "coding",
+    "compression",
+    "decision_depth",
+    "decoder_decision",
+    "delay",
+    "delivery_mode",
+    "doppler_hz",
+    "equalizer",
+    "equalizer_length",
+    "esn0_db",
+    "estimation_regularization",
+    "feedback_symbols",
+    "generators",
+    "interleaver_rows",
+    "lz_window",
+    "max_retransmissions",
+    "modulation",
+    "noise_enabled",
+    "offset",
+    "parity_bits",
+    "pilot_interval",
+    "pilot_symbols",
+    "seed",
+    "source_block_bytes",
+    "step",
+    "symbol_period_ns",
+    "taps",
+    "turnaround_symbols"
+  ],
+  "confirmed_processing_order": [
+    "paquetización",
+    "compresión por paquete",
+    "inserción de cabecera y modelo",
+    "adición de CRC",
+    "codificación de canal",
+    "entrelazado",
+    "aleatorización",
+    "modulación",
+    "fragmentación",
+    "pilotos y guardas"
+  ],
+  "feedback": "Resultado de integridad, completado por validez de estructura, longitud, descompresión y estado del receptor; sin consultar el original",
+  "checks": {
+    "TDI_Proyecto_final_2026-2027": {
+      "captions_and_previous_references": {
+        "figure": 3,
+        "table": 14
+      },
+      "pages": 20,
+      "latex_warnings": 0
+    },
+    "TDI_Proyecto_final_solucion_docente_2026-2027": {
+      "captions_and_previous_references": {
+        "figure": 6,
+        "table": 15
+      },
+      "pages": 16,
+      "latex_warnings": 0
+    }
+  },
+  "html": {
+    "tables_with_numbered_captions": 11,
+    "figures_with_numbered_captions": 1,
+    "parameter_coverage": "32/32",
+    "self_contained_svg": true
+  },
+  "validation": [
+    "11 passed in 20.47s: tests/test_project_color_help.py",
+    "PDF compilados en dos pasadas y revisados visualmente",
+    "Todas las figuras y tablas del guion y referencia docente tienen título, etiqueta y referencia previa",
+    "No se cambian algoritmos, condiciones de los casos ni resultados de simulación"
+  ],
+  "artifacts": {
+    "Guion_Proyecto_final.pdf": {
+      "sha256": "c328023f36b586cfa60910dcacd476cd9bba578c47d826942501705e0336a45c",
+      "pages": 20
+    },
+    "Resolucion_docente_Proyecto_final.pdf": {
+      "sha256": "fb0951f340d5d7a00164d9773c7613cebb1bccb2f3dde38984b2dc917d693f76",
+      "pages": 16
+    }
+  }
+}

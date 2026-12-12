@@ -23,6 +23,10 @@ def render_markdown(source):
     output,paragraph,table = [],[],[]
     listing = None
     code = None
+    current_heading = 'Opciones y resultados'
+    table_heading = current_heading
+    table_count = 0
+    figure_count = 0
     def flush():
         if paragraph:
             output.append('<p>'+inline(' '.join(paragraph))+'</p>')
@@ -33,8 +37,11 @@ def render_markdown(source):
             output.append('</'+listing+'>')
             listing = None
     def close_table():
+        nonlocal table_count
         if table:
+            table_count += 1
             output.append('<div class="table"><table>')
+            output.append(f'<caption>Tabla {table_count}. {inline(table_heading)}</caption>')
             for i,row in enumerate(table):
                 cell = 'th' if i==0 else 'td'
                 output.append('<tr>'+''.join(f'<{cell}>{inline(c)}</{cell}>' for c in row)+'</tr>')
@@ -54,6 +61,8 @@ def render_markdown(source):
             continue
         if line.startswith('|'):
             flush(); close_list()
+            if not table:
+                table_heading = current_heading
             cells = [c.strip() for c in line.strip('|').split('|')]
             if not all(re.fullmatch(r'[:\- ]+',c) for c in cells):
                 table.append(cells)
@@ -67,13 +76,16 @@ def render_markdown(source):
                 raise ValueError('Imagen del manual fuera de docs')
             mime = 'image/svg+xml' if path.suffix=='.svg' else 'image/png'
             encoded = base64.b64encode(path.read_bytes()).decode('ascii')
-            output.append(f'<figure><img alt="{escape(picture[1])}" style="width:100%;height:auto" src="data:{mime};base64,{encoded}"></figure>')
+            figure_count += 1
+            output.append(f'<figure><img alt="{escape(picture[1])}" style="width:100%;height:auto" src="data:{mime};base64,{encoded}">'
+                          f'<figcaption>Figura {figure_count}. {escape(picture[1])}</figcaption></figure>')
             continue
         heading = re.match(r'^(#{1,3}) (.*)',line)
         item = re.match(r'^(?:- |\d+\. )(.*)',line)
         if heading:
             flush(); close_list()
             level,title = len(heading[1]),heading[2]
+            current_heading = title
             anchor = 'sec-'+str(len(output))
             output.append(f'<h{level} id="{anchor}">{inline(title)}</h{level}>')
         elif item:
@@ -108,6 +120,7 @@ nav{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 18px}a{color:#124e78}h1,h2,h
 h2{border-top:1px solid #d5e0e8;padding-top:24px}code{background:#edf2f5;padding:2px 4px;overflow-wrap:anywhere}
 pre{background:#edf2f5;padding:14px;overflow:auto}pre code{padding:0}table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:8px;border-bottom:1px solid #ccd7df}.table{overflow:auto}
+caption{text-align:left;font-weight:600;padding:8px 0}figcaption{text-align:center;font-size:.9rem;margin-top:8px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
 article{background:#f5f8fa;border:1px solid #dce5eb;border-radius:8px;padding:14px}article h3{margin:0}
 .default{font-size:.85rem;color:#526373}.note{background:#eaf2f8;padding:12px;border-left:4px solid #124e78}

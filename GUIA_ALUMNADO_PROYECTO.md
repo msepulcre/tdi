@@ -19,10 +19,17 @@ aplicación en ejecución; el navegador muestra el panel.
 
 ## Arquitectura y configuración
 
-El transmisor realiza paquetización, codificación de fuente, formación de tramas,
-codificación de canal y modulación. El receptor estima y ecualiza el canal,
-obtiene decisiones, decodifica, verifica la integridad y reconstruye la fuente.
-El canal se representa mediante el modelo fijado en cada caso.
+El transmisor convierte la fuente en bytes, los divide en paquetes y comprime
+cada paquete por separado. Añade cabecera y CRC para formar una trama, la
+codifica, entrelaza, aleatoriza y modula. Divide los símbolos de cada trama en
+fragmentos de transmisión con pilotos y guardas. Un fragmento no es un nuevo
+paquete ni una nueva trama.
+
+El receptor estima el canal con pilotos, ecualiza, demodula e invierte
+aleatorización, entrelazado y codificación de canal. Verifica la integridad,
+interpreta la cabecera, decodifica la fuente y reensambla los paquetes. El
+control de entrega utiliza CRC y validez de recepción para solicitar reenvíos.
+El guion y el manual describen la entrada y salida de cada bloque por separado.
 
 La sección 3.2 del guion especifica las opciones de fuente, tamaño de paquete,
 compresión, código corrector, modulación, canal, receptor, pilotos y retransmisiones.
