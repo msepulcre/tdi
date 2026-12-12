@@ -5,4 +5,5 @@
 *.md text eol=lf
 *.docx binary
 *.png binary
+datos/proyecto_final/*.txt text eol=lf
 
