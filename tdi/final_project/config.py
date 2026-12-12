@@ -37,17 +37,21 @@ class LinkConfig:
     doppler_hz: float = 70.
     channel_estimator: str = 'ls'
     estimation_regularization: float = .1
+    rs_parity_bytes: int = 16
+    kalman_process_ratio: float = .00001
+    decision_directed: bool = False
 
     def validate(self):
-        if type(self.noise_enabled) is not bool:
-            raise ValueError('noise_enabled debe ser booleano')
+        for field in ('noise_enabled', 'decision_directed'):
+            if type(getattr(self, field)) is not bool:
+                raise ValueError(f'{field} debe ser booleano')
         enums = {'compression':('none','huffman','arithmetic','lz77'),
-                 'coding':('none','hamming','secded','convolutional'),
+                 'coding':('none','hamming','reed_solomon','convolutional','secded'),
                  'modulation':('BPSK','QPSK','16-QAM'),
                  'channel':('known_flat','known_multipath','hidden_fixed','hidden_slow','hidden_switch',
                             'profile_epa','profile_eva','profile_eva_mobile','hidden_profile'),
-                 'equalizer':('direct','ls','lms','nlms','estimated_mmse','wiener_oracle'),
-                 'channel_estimator':('ls','ridge'),
+                 'equalizer':('direct','ls','lms','nlms','zf','estimated_mmse','wiener_oracle'),
+                 'channel_estimator':('ls','ridge','kalman'),
                  'delivery_mode':('visualize','reliable'),'decoder_decision':('hard','soft')}
         for key, choices in enums.items():
             if getattr(self,key) not in choices:
@@ -57,7 +61,7 @@ class LinkConfig:
                   'pilot_symbols':(8,4096),'pilot_interval':(8,65536),'seed':(0,2**32-1),
                   'max_retransmissions':(0,10),'feedback_symbols':(1,4096),
                   'turnaround_symbols':(0,4096),'calibration_symbols':(8,512),
-                  'interleaver_rows':(1,64)}
+                  'interleaver_rows':(1,64),'rs_parity_bytes':(2,64)}
         for key,(low,high) in bounds.items():
             value = getattr(self,key)
             if type(value) is not int or not low <= value <= high:
@@ -76,6 +80,10 @@ class LinkConfig:
             raise ValueError('Doppler fuera de [0,1000] Hz')
         if not math.isfinite(self.estimation_regularization) or not 0<=self.estimation_regularization<=10000:
             raise ValueError('Regularización de estimación fuera de [0,10000]')
+        if not math.isfinite(self.kalman_process_ratio) or not 0 <= self.kalman_process_ratio <= 1:
+            raise ValueError('La relación de varianzas de Kalman debe estar entre 0 y 1')
+        if self.decision_directed and (self.equalizer not in ('lms','nlms') or self.decoder_decision != 'hard'):
+            raise ValueError('El seguimiento dirigido requiere LMS o NLMS y decisión dura')
         if self.decoder_decision=='soft':
             if self.coding!='convolutional':
                 raise ValueError('La decisión blanda requiere código convolucional')

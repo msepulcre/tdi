@@ -66,7 +66,7 @@ identifica los módulos vigentes y los borradores conservados.
 - `verificacion/`: mediciones de referencia de esta implementación.
 
 Fuente: sin compresión, Huffman, aritmética y LZ77. Canal: sin FEC, Hamming,
-SECDED y convolucional. Modulaciones: BPSK, QPSK y 16-QAM. Las funciones FIR compartidas
+Reed–Solomon y convolucional. SECDED se conserva para ensayos guardados. Modulaciones: BPSK, QPSK y 16-QAM. Las funciones FIR compartidas
 admiten señales reales/complejas y mantienen las llamadas de las prácticas.
 Los decisores DFE/MLSE originales siguen siendo específicos de BPSK.
 
@@ -78,12 +78,13 @@ perforado en la práctica y comprobaciones de referencia.
 ## Ampliaciones del laboratorio
 
 - Viterbi blando mediante LLR, calibrado con pilotos reservados.
-- Entrelazado por bloques y Hamming extendido SECDED.
-- Estimación LS o regularizada y MMSE basado en el canal estimado.
+- Entrelazado por bloques y Reed–Solomon acortado sobre GF(256).
+- Estimación LS, LS regularizado y Kalman. Ecualización ZF y MMSE con canal estimado
+  y seguimiento LMS/NLMS dirigido por decisiones.
 - Perfiles EPA/EVA publicados y adaptados a una rejilla de símbolos; variante móvil
   con Doppler por trayecto y escenario oculto extendido.
 - Evaluación de objetivos con varias semillas, guardando cada ensayo completo.
-- Panel apaisado por pestañas: configurar, destino, diagnóstico, ensayos y evaluación.
+- Panel apaisado con todos los controles de configuración en una vista.
 
 [GUIA_ALUMNADO_PROYECTO.md](GUIA_ALUMNADO_PROYECTO.md) resume los casos de estudio,
 los resultados que se deben presentar y la exposición oral.

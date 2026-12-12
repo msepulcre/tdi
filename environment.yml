@@ -14,3 +14,4 @@ dependencies:
   - pip
   - pip:
       - scikit-dsp-comm==2.1.2
+      - reedsolo==1.7.0

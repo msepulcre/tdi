@@ -9,7 +9,7 @@ def presets():
         'Base QPSK':base,
         'Texto · LZ77 y convolucional':replace(base,compression='lz77',coding='convolutional',
                 decoder_decision='soft',interleaver_rows=8,pilot_symbols=160),
-        'Imagen · SECDED':replace(base,coding='secded',interleaver_rows=8),
+        'Imagen · Reed–Solomon':replace(base,coding='reed_solomon',interleaver_rows=8),
         'EPA · perfil publicado':replace(base,channel='profile_epa',channel_memory=3,
                 equalizer_length=11,delay=3,pilot_symbols=192),
         'EVA · multitrayecto extendido':replace(base,channel='profile_eva',channel_memory=12,

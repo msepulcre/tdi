@@ -13,6 +13,7 @@ from .receiver import receive_chunk
 from .modulation import bit_llr,interleaver_permutation
 from tdi.channel_coding.secded import secded_encode,secded_decode
 from tdi.channel_coding.convolutional import convolutional_decode_llr
+from tdi.channel_coding import reed_solomon
 
 
 @dataclass
@@ -33,6 +34,8 @@ class SimulationResult:
 def encode_channel(bits, config):
     if config.coding=='none':
         return bits,0
+    if config.coding=='reed_solomon':
+        return bytes_to_bits(reed_solomon.encode(bits_to_bytes(bits),config.rs_parity_bytes)),0
     if config.coding in ('hamming','secded'):
         _,k,_ = hamming_parameters(config.parity_bits)
         padding = (-len(bits))%k
@@ -51,19 +54,25 @@ def decode_channel(bits, length, config):
         return hamming_decode(bits,config.parity_bits)[:length]
     if config.coding=='secded':
         return secded_decode(bits,config.parity_bits)[0][:length]
+    if config.coding=='reed_solomon':
+        return bytes_to_bits(reed_solomon.decode(bits_to_bytes(bits),config.rs_parity_bytes)[0])[:length]
     if config.decoder_decision=='soft':
         return convolutional_decode_llr(bits,config.generators,config.decision_depth)[:length]
     return convolutional_decode(bits,config.generators,config.decision_depth)[:length]
 
 
-def _receive_attempt(symbols, config, channel, pilots_rng, weights,
+def _receive_attempt(symbols, config, channel, pilots_rng, receiver_state,
                      packet, attempt, chunk_offset, sample_budget):
     """Transmite una copia completa con pilotos nuevos, sin combinar intentos."""
     hard_parts,chunks,scatter,pilot_errors = [],[],[],[]
     for start in range(0,len(symbols),config.pilot_interval):
         symbols_chunk = symbols[start:start+config.pilot_interval]
-        measured = receive_chunk(channel,symbols_chunk,config,pilots_rng,weights)
-        weights = measured['weights']
+        weights, kalman = receiver_state
+        if config.channel_estimator == 'kalman':
+            measured = receive_chunk(channel,symbols_chunk,config,pilots_rng,weights,kalman_state=kalman)
+        else:
+            measured = receive_chunk(channel,symbols_chunk,config,pilots_rng,weights)
+        receiver_state = measured['weights'], measured.get('kalman_state')
         z = measured['equalized']
         if config.decoder_decision=='soft':
             hard_parts.append(bit_llr(z,config.modulation,measured['effective_noise_power'],
@@ -95,7 +104,7 @@ def _receive_attempt(symbols, config, channel, pilots_rng, weights,
             row[f'estimated_h{tap}_q'] = float(value.imag)
         chunks.append(row)
     samples = np.vstack(scatter) if scatter else np.empty((0,3),complex)
-    return np.concatenate(hard_parts),chunks,samples,pilot_errors,weights
+    return np.concatenate(hard_parts),chunks,samples,pilot_errors,receiver_state
 
 
 def simulate(source: Source, config: LinkConfig) -> SimulationResult:
@@ -106,7 +115,7 @@ def simulate(source: Source, config: LinkConfig) -> SimulationResult:
     output = bytearray(len(source.data))
     valid = np.zeros(len(source.data),bool)
     packets,attempts,chunks,scatter,pilot_curves = [],[],[],[],[]
-    weights = None
+    receiver_state = (None,None)
     sample_count = 0
     wire_bits_once = 0
     reliable = config.delivery_mode=='reliable'
@@ -127,8 +136,8 @@ def simulate(source: Source, config: LinkConfig) -> SimulationResult:
         packet_clock_start = channel.clock
         for attempt in range(1,limit+1):
             clock_start = channel.clock
-            hard,new_chunks,samples,pilot_errors,weights = _receive_attempt(
-                symbols,config,channel,pilots_rng,weights,packet,attempt,len(chunks),10000-sample_count)
+            hard,new_chunks,samples,pilot_errors,receiver_state = _receive_attempt(
+                symbols,config,channel,pilots_rng,receiver_state,packet,attempt,len(chunks),10000-sample_count)
             chunks.extend(new_chunks)
             if len(samples):
                 scatter.append(samples)
@@ -147,6 +156,10 @@ def simulate(source: Source, config: LinkConfig) -> SimulationResult:
                 decoded,detected = secded_decode(decoder_values,config.parity_bits)
                 decoded = decoded[:len(information)]
                 detected_uncorrectable = bool(np.any(detected))
+            elif config.coding=='reed_solomon':
+                restored_frame,detected_uncorrectable = reed_solomon.decode(
+                    bits_to_bytes(decoder_values),config.rs_parity_bytes)
+                decoded = bytes_to_bits(restored_frame)
             else:
                 decoded = decode_channel(decoder_values,len(information),config)
             eb = int(np.count_nonzero(coded!=decided))

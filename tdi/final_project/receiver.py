@@ -1,6 +1,7 @@
 """Entrenamiento sólo con pilotos conocidos; nunca con etiquetas de datos."""
 import numpy as np
-from tdi.channel_equalization import fit_ls, adapt, wiener
+from tdi.channel_equalization import fit_ls, adapt, wiener, channel_matrix
+from .modulation import constellation
 
 
 def fit_channel(design, observations, method='ls', regularization=.1):
@@ -30,13 +31,58 @@ def fit_channel(design, observations, method='ls', regularization=.1):
     return coefficients,power
 
 
-def receive_chunk(channel, data_symbols, config, pilot_rng, initial=None):
+def track_channel(design, observations, clocks, process_ratio, state):
+    """Kalman complejo con paseo aleatorio en los taps y offset constante.
+
+    P y Q se expresan en unidades de la varianza de observación (R = 1).
+    Los únicos datos de medida son los pilotos conocidos y sus observaciones.
+    """
+    if state is None:
+        coefficients, power = fit_channel(design, observations)
+        gram = design.conj().T @ design
+        covariance = np.linalg.solve(gram, np.eye(gram.shape[0]))
+        return coefficients, power, (coefficients, covariance, clocks[-1])
+
+    coefficients, covariance, previous_clock = state
+    process = np.diag([process_ratio] * (design.shape[1] - 1) + [0.])
+    for row, observation, clock in zip(design, observations, clocks):
+        prediction = covariance + (clock - previous_clock) * process
+        cross = prediction @ row.conj()
+        innovation_power = 1. + (row @ cross).real
+        coefficients = coefficients + (cross / innovation_power) * (observation - row @ coefficients)
+        covariance = prediction - np.outer(cross, cross.conj()) / innovation_power
+        covariance = (covariance + covariance.conj().T) / 2
+        previous_clock = clock
+    residual_power = max(float(np.mean(abs(observations - design @ coefficients)**2)), 1e-10)
+    return coefficients, residual_power, (coefficients, covariance, previous_clock)
+
+
+def track_equalizer(windows, weights, config):
+    """Decide antes de actualizar y guarda la salida que produjo esa decisión."""
+    points, _ = constellation(config.modulation)
+    equalized = np.zeros(len(windows), dtype=complex)
+    for index, row in enumerate(windows):
+        value = row @ weights
+        decision = points[np.argmin(abs(value - points)**2)]
+        rate = config.step
+        if config.equalizer == 'nlms':
+            rate /= 1e-12 + np.vdot(row, row).real
+        updated = weights + rate * (decision - value) * row.conj()
+        if not np.all(np.isfinite(updated)) or np.linalg.norm(updated) > 1e3:
+            return equalized, weights, True
+        equalized[index] = value
+        weights = updated
+    return equalized, weights, False
+
+
+def receive_chunk(channel, data_symbols, config, pilot_rng, initial=None, *, kalman_state=None):
     m,d = config.equalizer_length,config.delay
     memory = config.channel_memory
     guard = max(16,m+memory+d)
     p = config.pilot_symbols
     pilots = (pilot_rng.choice([-1.,1.],p)+1j*pilot_rng.choice([-1.,1.],p))/np.sqrt(2)
     transmitted = np.r_[np.zeros(guard),pilots,data_symbols,np.zeros(guard)]
+    start_clock = channel.clock
     received = channel.transmit(transmitted)
     soft = config.decoder_decision=='soft'
     calibration_start = guard+p-config.calibration_symbols
@@ -44,8 +90,12 @@ def receive_chunk(channel, data_symbols, config, pilot_rng, initial=None):
     # Modelo FIR + offset por LS. El interior de los datos no interviene.
     indices = np.arange(guard+memory-1,train_stop)
     X = np.column_stack([transmitted[indices-k] for k in range(memory)]+[np.ones(len(indices))])
-    coefficients,model_residual_power = fit_channel(X,received[indices],config.channel_estimator,
-                                                    config.estimation_regularization)
+    if config.channel_estimator == 'kalman':
+        coefficients,model_residual_power,kalman_state = track_channel(
+            X,received[indices],start_clock+indices,config.kalman_process_ratio,kalman_state)
+    else:
+        coefficients,model_residual_power = fit_channel(X,received[indices],config.channel_estimator,
+                                                        config.estimation_regularization)
     h_est,b_est = coefficients[:-1],coefficients[-1]
     centered = received-b_est
     train_indices = np.arange(guard+max(m-1,d),train_stop)
@@ -67,6 +117,11 @@ def receive_chunk(channel, data_symbols, config, pilot_rng, initial=None):
     elif config.equalizer=='estimated_mmse':
         g,_,_ = wiener(h_est,m,d,model_residual_power)
         pilot_errors = targets-U@g
+    elif config.equalizer=='zf':
+        convolution = channel_matrix(h_est,m,tail=True)
+        impulse = np.eye(convolution.shape[0])[d]
+        g = np.linalg.lstsq(convolution,impulse,rcond=None)[0]
+        pilot_errors = targets-U@g
     else:
         # Referencia de canal conocido. Inaccesible a escenarios ocultos.
         g,_,_ = wiener(channel.h,m,d,channel.noise_power)
@@ -74,6 +129,8 @@ def receive_chunk(channel, data_symbols, config, pilot_rng, initial=None):
     data_indices = guard+p+np.arange(len(data_symbols))+d
     V = np.column_stack([centered[data_indices-k] for k in range(m)])
     equalized = V@g
+    if config.decision_directed and not divergence:
+        equalized,g,divergence = track_equalizer(V,g,config)
     gain,offset,noise_power = 1.+0j,0j,0.
     calibration_failed = False
     if soft:
@@ -91,6 +148,7 @@ def receive_chunk(channel, data_symbols, config, pilot_rng, initial=None):
     if divergence:
         equalized[:] = 0
     return {'equalized':equalized,'received':received[guard+p:guard+p+len(data_symbols)],
+            'kalman_state':kalman_state,
             'weights':g,'pilot_errors':pilot_errors,'estimated_taps':h_est,
             'estimated_offset':b_est,'uses':len(transmitted),'pilots':p,'guards':2*guard,
             'diverged':divergence,'clock_end':channel.clock,

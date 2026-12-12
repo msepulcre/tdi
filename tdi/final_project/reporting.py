@@ -120,7 +120,7 @@ def code_provenance(root, destination):
                                     'experiments/comparar_entrega.py','experiments/evaluar_diseno.py',
                                     'experiments/generar_manual.py','docs/manual_proyecto_final.html',
                                     'PROYECTO_FINAL.md','docs/cadena_proyecto_final.svg',
-                                    'docs/unidades_proyecto_final.svg',
+                                    'docs/unidades_proyecto_final.svg','requirements-proyecto-final.txt',
                                     'datos/proyecto_final/telemetria_prueba.csv') if (root/name).exists()]
     hashes = {}
     for path in files:
@@ -137,7 +137,7 @@ def code_provenance(root, destination):
         except (OSError,subprocess.CalledProcessError):
             return None
     packages = {}
-    for name in ('numpy','scipy','matplotlib','Pillow','streamlit','scikit-dsp-comm'):
+    for name in ('numpy','scipy','matplotlib','Pillow','streamlit','scikit-dsp-comm','reedsolo'):
         try:
             packages[name] = version(name)
         except PackageNotFoundError:

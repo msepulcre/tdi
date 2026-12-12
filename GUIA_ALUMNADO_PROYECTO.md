@@ -38,7 +38,8 @@ selecciona de manera independiente. La información auxiliar de compresión perm
 frecuencias necesarias para decodificar. Se genera automáticamente y su coste
 se transmite y contabiliza. El retorno actúa sobre la trama pendiente de confirmación.
 
-En **Configurar** se seleccionan parámetros y **Transmitir** ejecuta la simulación.
+En **Configurar**, los controles se disponen en filas horizontales con los
+identificadores de bloque del guion. **Transmitir** ejecuta la simulación.
 **Destino**, **Diagnóstico**, **Ensayos** y **Evaluar** permiten examinar, guardar y
 comparar los resultados. El signo **?** explica cada campo. **Guía** permite
 consultar y descargar el manual HTML.

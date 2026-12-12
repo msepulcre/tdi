@@ -83,9 +83,12 @@ La entrada son los bits que representan los bytes de una trama completa, incluid
 
 | Parámetro | Opciones y significado |
 |---|---|
-| Código | Sin código corrector, Hamming, Hamming extendido SECDED o convolucional. |
+| Código | Hamming, Reed–Solomon y convolucional. Sin código corrector sirve como referencia. |
 | Paridad Hamming | Entero r entre 2 y 8: n=2^r-1 y k=n-r. SECDED añade paridad global. Sólo actúa con Hamming o SECDED. |
+| Paridad Reed–Solomon | Entre 2 y 64 bytes por palabra sobre GF(256). Corrige hasta la mitad redondeada hacia abajo de bytes erróneos por palabra. |
 | Generadores | Dos polinomios binarios de igual longitud, entre 2 y 10 coeficientes. Determinan el código convolucional y su memoria; sus propiedades deben justificarse. |
+
+Reed–Solomon toma hasta 255 − r bytes por palabra y añade r bytes de paridad. La última palabra puede ser más corta. El CRC comprueba la trama recuperada. Se pueden repetir ensayos antiguos con SECDED cargando su configuración.
 
 ### Entrelazado (T7)
 La entrada son los bits codificados de una trama. La salida contiene **los mismos bits en otro orden**, sin aumentar su número. La permutación se aplica por trama y se invierte antes de decodificar el código de canal.
@@ -146,21 +149,27 @@ Las entradas son las muestras de entrenamiento recibidas y los pilotos transmiti
 
 | Parámetro | Opciones y significado |
 |---|---|
-| Estimador | Mínimos cuadrados (LS) o LS regularizado. |
+| Estimador | Mínimos cuadrados (LS), LS regularizado o Kalman. |
 | Memoria del modelo | Entre 1 y 16 coeficientes estimados. Es el número de coeficientes, no el orden del filtro ni la longitud del ecualizador. |
 | Regularización | Entre 0 y 10000. Sólo en LS regularizado; penaliza los coeficientes del canal, no el desplazamiento. |
+| Variación de Kalman | Q/R, entre 0 y 1 por período de símbolo. |
+
+Kalman conserva la estimación y su incertidumbre entre entrenamientos. Arranca con LS, predice los taps como un paseo aleatorio y corrige con pilotos. El desplazamiento se supone constante. Q/R = 0 supone taps fijos. Aumentarlo da más peso a los pilotos recientes.
 
 ### Ecualización (R2)
 La entrada principal son las observaciones complejas; la salida es una estimación compleja de cada símbolo de datos. El ecualizador utiliza pilotos para ajustar sus pesos. Además recibe el desplazamiento estimado por R12 y, en los métodos que lo requieren, el modelo de canal y su potencia residual. LS ajusta sus pesos directamente con pilotos; no construye su filtro a partir de los coeficientes estimados del canal.
 
-La tabla siguiente resume las elecciones. Los pesos se mantienen durante los datos de cada fragmento; LMS y NLMS conservan sus pesos entre entrenamientos. El retardo de decisión determina la alineación de los símbolos recuperados.
+La tabla siguiente resume las elecciones. LMS y NLMS conservan los pesos entre entrenamientos. Durante los datos se puede mantener el filtro fijo o adaptarlo mediante decisiones. El retardo de decisión determina la alineación de los símbolos recuperados.
 
 | Parámetro | Opciones y significado |
 |---|---|
-| Método | Directo sin cancelación de ecos; LS, LMS, NLMS o MMSE estimado. Wiener ideal sólo es una referencia para canales públicos fijos y no puede resolver ocultos. |
+| Método | Directo sin cancelación de ecos, LS, ZF estimado, MMSE estimado, LMS o NLMS. Wiener ideal sólo es una referencia para canales públicos fijos y no puede resolver ocultos. |
 | Longitud | Entre 1 y 64 coeficientes M. |
 | Retardo | Entero D con 0≤ D<M; afecta a la alineación y a las guardas. |
 | Paso | Entre 0.00001 y 1.99 en la interfaz. Actúa en LMS o NLMS; no garantiza estabilidad por estar admitido en el panel. |
+| Seguimiento durante datos | Con LMS o NLMS y decisión dura. Actualiza con los símbolos decididos después de ecualizar. |
+
+ZF aproxima una respuesta de impulso usando el canal estimado y el retardo elegido. Puede amplificar el ruido. Los errores de decisión pueden desplazar el filtro si se activa el seguimiento durante datos.
 
 ### Calibración para decisión blanda (R13)
 Las entradas son pilotos ecualizados reservados y sus valores conocidos. Las salidas son una ganancia compleja, un desplazamiento y una potencia efectiva de perturbación para calcular las LLR. Se emplean observaciones separadas de las usadas para ajustar el ecualizador; no se consultan los datos originales.
@@ -179,7 +188,7 @@ La entrada son los bits o LLR de una trama en el orden de transmisión. La salid
 La entrada son los bits o LLR desaleatorizados. La salida restituye el orden de los bits codificados anterior a T7. Utiliza la misma permutación y número de filas del transmisor. No vuelve a tomar decisiones ni añade bits; prepara la secuencia completa para la decodificación de canal.
 
 ### Decodificación de canal (R6)
-La entrada son los bits o LLR en el orden del código. La salida son los bits estimados de la trama original, una vez retirados el relleno y la terminación. Se agrupan en bytes para la verificación posterior. Con SECDED se informa además de palabras con errores dobles detectados que no se han podido corregir.
+La entrada son los bits o LLR en el orden del código. La salida son los bits estimados de la trama original, una vez retirados el relleno y la terminación. Se agrupan en bytes para la verificación posterior. Con Reed–Solomon, un fallo detectado por el decodificador impide el ACK incluso si los bytes sistemáticos conservan un CRC válido.
 
 El decodificador corresponde al código, paridad y generadores de T6. Para Viterbi se elige una **profundidad entre 1 y 128 pasos del trellis**. Esta opción afecta también a la terminación añadida por el codificador para recuperar los últimos bits. Decisión dura o blanda se fija en R3. No se reinicia la decodificación por cada fragmento de entrenamiento.
 
@@ -343,7 +352,7 @@ La calibración consume parte del mismo presupuesto de pilotos. No usa datos
 originales ni el residuo del propio ajuste como si fuera ruido independiente.
 Una configuración sin pilotos suficientes se rechaza antes de transmitir.
 
-SECDED amplía Hamming con paridad global: corrige un bit y detecta dos por palabra.
+En los ensayos guardados con SECDED, la paridad global amplía Hamming: corrige un bit y detecta dos por palabra.
 Una palabra con error doble detectado impide ACK en el modo fiable, además del CRC.
 No se garantiza detección para tres o más errores. El entrelazado permuta los
 bits codificados por bloques, sin añadir relleno transmitido, y se deshace antes
@@ -396,12 +405,13 @@ Receptores:
 - LS: ajusta un ecualizador FIR con los pilotos de cada entrenamiento.
 - MMSE de canal estimado: diseña el FIR con los taps estimados y una potencia
   residual de modelado/ruido obtenida de pilotos. Puede usarse en los ocultos.
-- LMS/NLMS: adaptan con pilotos y conservan pesos entre entrenamientos. Durante
-  los datos se congelan; no utilizan sus etiquetas verdaderas.
+- ZF estimado: obtiene un FIR que aproxima la inversión del canal estimado.
+- LMS/NLMS: adaptan con pilotos y conservan pesos entre entrenamientos. Pueden
+  mantener los pesos durante los datos o actualizarlos con decisiones duras.
 - Wiener ideal: referencia que conoce el canal, disponible sólo en canales
   conocidos, con el modelo de símbolos blancos de media cero.
 
-El estimador de canal puede ser LS o LS regularizado (ridge complejo). Ridge
+El estimador de canal puede ser LS, LS regularizado (ridge complejo) o Kalman. Ridge
 penaliza los taps hacia cero y deja libre el offset; su parámetro controla el
 compromiso entre sesgo y varianza. El residuo de ese ajuste es un proxy de
 ruido/modelado, no una estimación insesgada garantizada. No se usa la potencia
@@ -481,9 +491,10 @@ descriptivas; deben repetirse en otros canales y condiciones antes de generaliza
 
 ## Panel compacto y evaluación de objetivos
 
-El panel distribuye el trabajo en pestañas. Los parámetros se organizan por
-fuente, transmisor, canal, receptor y entrega; sólo se muestra una gráfica a la
-vez. Los datos extensos permanecen en tablas acotadas y descargas, sin recortes.
+Configurar presenta en una vista las filas del transmisor y del receptor, el
+canal y el control de entrega. Los bloques usan los identificadores del guion.
+Las otras pestañas muestran resultados, diagnóstico, ensayos, evaluación y guía.
+Sólo se muestra una gráfica de diagnóstico a la vez. Los datos extensos permanecen en tablas acotadas y descargas, sin recortes.
 Los puntos de partida son configuraciones válidas para explorar, no soluciones
 óptimas. Se conserva la última transmisión al modificar controles o aplicar un
 punto de partida; sólo **Transmitir** cambia los resultados.
