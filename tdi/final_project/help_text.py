@@ -49,7 +49,7 @@ UI_HELP = {
     'latency_goal': 'Límite de la media entre semillas de latencias medias de paquete. Cada latencia va desde el primer envío hasta ACK final/abandono e incluye intentos, pilotos, guardas, retorno y espera. No es latencia total del fichero.',
     'ber': 'Bits erróneos tras decodificar FEC / bits de trama comparados, sobre todos los intentos. Incluye cabeceras y datos comprimidos; no es la BER del texto o imagen reconstruidos. El original sólo lo usa el evaluador.',
     'per': 'Fracción de paquetes originales que al final no se entregaron exactamente. Incluye datos erróneos mostrados y borrados. La exactitud se comprueba sólo en el evaluador, nunca para decidir ACK.',
-    'goodput': 'Bits originales en bloques exactamente recuperados / usos totales. No cuenta dos veces un paquete retransmitido y cobra pilotos, guardas, FEC, cabeceras, retorno y espera.',
+    'goodput': 'Tasa útil de transferencia G: bits originales de paquetes recuperados completamente divididos por los períodos de símbolo consumidos. Un paquete de 100 bytes aporta 800 bits útiles aunque se envíe varias veces; todos sus intentos cuentan en la duración. Incluye datos de trama, entrenamiento, guardas, retorno y espera.',
     'retries': 'Total de intentos adicionales al primero de cada paquete. Una BER calculada sobre intentos puede cambiar con ARQ aunque el error final de paquete baje.',
     'exact': 'Sí exige todos los bytes correctos y ningún borrado. Un CRC válido por sí solo no prueba exactitud absoluta; aquí el evaluador la comprueba con la fuente original.',
     'uses': 'Periodos de símbolo del enlace directo más retorno y espera. Guardas en cero consumen tiempo aunque no energía. Los ACK/NACK se modelan ideales y se cobran por intento.',

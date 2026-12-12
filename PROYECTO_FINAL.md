@@ -1,51 +1,68 @@
-# Laboratorio de diseño extremo a extremo
+# Diseño de un sistema de comunicaciones
 
-## Funcionamiento
+## Arquitectura del sistema
 
-El motor de `tdi/final_project/` se ejecuta igual desde el GUI y desde el programa
-de consola. La interfaz prepara una configuración; sólo **Transmitir** realiza
-una nueva transmisión. Los resultados permanecen ligados a la configuración
-ejecutada aunque se modifiquen después los controles.
+![Diagrama de bloques del sistema y del retorno de confirmación](docs/cadena_proyecto_final.svg)
 
-La cadena es:
+El transmisor divide la información en paquetes, aplica codificación de fuente,
+forma las tramas, añade protección de canal y modula. El receptor estima y
+ecualiza el canal, obtiene decisiones, aplica decodificación de canal, verifica
+la integridad y reconstruye la fuente. La confirmación permite solicitar
+retransmisiones cuando ese modo está activado.
 
-![Diagrama de bloques del enlace y retorno ARQ](docs/cadena_proyecto_final.svg)
+Los originales se reservan al evaluador para calcular errores y exactitud;
+no deciden el receptor ni completan los datos no entregados.
 
-fuente de bytes → bloques independientes → compresión → cabecera/modelo/CRC32
-→ FEC → scrambler conocido → modulación → guardas/pilotos/canal → estimación
-y ecualización → decisión → descrambler → FEC → CRC/descompresión → destino.
+## Opciones de configuración
 
-El scrambler es una secuencia pseudoaleatoria compartida que se aplica por XOR
-después de FEC y se invierte antes de decodificar. Reduce el sesgo y las largas
-rachas del flujo modulado; no se usa el original para corregir datos recibidos.
-
-## Ejemplo resuelto de integración y coste
-
-Para el texto común de `datos/proyecto_final/quijote_prueba.txt` (1424 bytes),
-seleccionar sin compresión, bloques de 128 bytes, Hamming r=3, QPSK,
-canal plano h=1 y offset cero, ruido desactivado, modelo de un tap, LS M=7,
-D=0, 160 pilotos e intervalo 256; entrega Visualizar, una fila de entrelazado
-y semilla 101. Se fijan 12 paquetes: 11 de 128 bytes y uno de 16.
-
-Cada paquete completo contiene 1024 bits originales y 136 de cabecera/CRC:
-1160 bits antes de FEC. Hamming (7,4) da 2030 bits y QPSK 1015 símbolos.
-El paquete final da 231 símbolos. No se necesita relleno adicional en este ejemplo.
-Los datos se dividen en 45 fragmentos, con un entrenamiento y dos guardas por fragmento.
-
-| Concepto | Usos |
+| Bloque | Decisiones disponibles |
 |---|---|
-| Datos: 11 × 1015 + 231 | 11396 |
-| Pilotos: 45 × 160 | 7200 |
-| Guardas: 45 × 32 | 1440 |
-| Retorno y espera en Visualizar | 0 |
-| Total | 20036 |
+| Fuente | Texto UTF-8, píxeles RGB o telemetría; tamaño de paquete y compresión |
+| Codificación de fuente | Sin compresión, Huffman, aritmética o LZ77 y su ventana |
+| Codificación de canal | Sin código corrector, Hamming, SECDED o convolucional; paridad, generadores, profundidad y decisión |
+| Modulación y reordenación | BPSK/QPSK/16-QAM; filas de entrelazado |
+| Canal | Escenario, coeficientes propios, desplazamiento, ruido y Es/N0; rejilla y Doppler en los perfiles que los utilizan |
+| Receptor | Estimador, memoria, regularización, ecualizador, longitud, retardo y paso de adaptación |
+| Entrenamiento | Número e intervalo de pilotos y reserva de calibración blanda |
+| Entrega | Visualización o CRC/retransmisiones; límite de reintentos, duración de confirmación y espera |
+| Experimento | Semilla, repeticiones y objetivos de evaluación |
 
-Con recuperación exacta, goodput = 8 × 1424 / 20036 = 0.56858 bits originales/uso;
-latencia media = 20036 / 12 = 1669.67 símbolos/paquete. Las sumas se comprueban en
-paquetes.csv y entrenamiento.csv. Una BER pequeña no asegura exactitud: un error
-residual en cabecera o datos comprimidos puede inutilizar un bloque entero.
-El original sólo calcula estas métricas; no decide ACK ni completa datos perdidos.
-Este ejemplo y el diagrama se entregan resueltos como explicación del prototipo.
+La cabecera de 13 bytes y la comprobación CRC32 de 4 bytes son **fijas**.
+El CRC detecta errores; el código corrector se selecciona de forma independiente.
+Los modelos de compresión se generan automáticamente a partir del contenido
+y del codificador. Sus bits atraviesan el canal y cuentan en el coste.
+Las explicaciones de todos los parámetros se encuentran al final de este manual.
+
+## Interfaz de usuario
+
+Los comandos de inicio se ejecutan en una consola. Después se abre un navegador
+y se introduce `http://127.0.0.1:8501/` en la barra de direcciones. La consola
+mantiene el programa en ejecución y el navegador muestra la interfaz.
+
+Seleccionar parámetros en **Configurar** y pulsar **Transmitir**. Cambiar controles
+prepara el siguiente ensayo y conserva los resultados anteriores hasta ejecutar.
+**Destino** muestra la reconstrucción; **Diagnóstico**, las medidas y gráficas;
+**Ensayos** guarda, carga y compara simulaciones; **Evaluar** repite la última
+configuración ejecutada con varias semillas. El signo **?** proporciona ayuda
+local y **Guía** permite consultar o descargar este manual.
+
+## Métricas de evaluación
+
+La **tasa útil de transferencia G**, denominada goodput en los CSV, es el número
+de bits originales de paquetes recuperados completamente dividido por los
+períodos de símbolo consumidos en toda la transferencia. El panel la muestra
+como **Bits útiles/uso**. No es directamente una tasa en bits por segundo.
+
+Si un paquete de 100 bytes se recibe tras tres intentos, aporta 800 bits útiles
+una sola vez, mientras que su duración incluye los tres intentos, sus respuestas
+y esperas. Un paquete incorrecto o perdido no aporta bits al numerador de esta
+métrica aunque contenga algunos bytes correctos. Pilotos y guardas consumen
+tiempo además de los símbolos que representan datos.
+
+Se interpreta junto con BER (errores de bit), PER (paquetes no recuperados
+exactamente), latencia, pérdidas y error de entrenamiento. El apartado
+Interpretación de métricas precisa sus denominadores. El ejemplo numérico al
+final del manual deriva cada suma de datos, pilotos y guardas.
 
 ## Fuentes y compresión
 
@@ -55,7 +72,11 @@ Este ejemplo y el diagrama se entregan resueltos como explicación del prototipo
   por píxel en orden R, G, B y filas consecutivas, no el contenedor del archivo.
   El ejemplo en color tiene 64 × 64 píxeles (12288 bytes). También se admiten
   matrices grises y se siguen cargando los ensayos antiguos de escala de grises.
+- Telemetría de ejemplo: CSV completo de 96 registros, 1668 bytes, transmitido
+  como texto. El simulador no interpreta sus columnas.
 - Ejemplos integrados: fragmento inicial normalizado del Quijote e imagen sintética.
+  Para el caso A, copiar el contenido completo de `quijote_prueba.txt` en el campo
+  Texto a transmitir y seleccionar Texto; comprobar los 1424 bytes de la fuente.
 
 El tamaño configurable es el número de bytes originales por paquete (8–1024).
 Las cabeceras, modelos y redundancia pueden producir una trama mucho mayor.
@@ -104,7 +125,7 @@ demuestra exactitud absoluta: un error no detectado se aceptaría y el evaluador
 lo registraría en `accepted_corrupt_packets`. El modo fiable con un límite de
 intentos tampoco garantiza recuperar toda la fuente.
 
-## Modulación y contabilidad
+## Modulación y duración de transmisión
 
 BPSK, QPSK y 16-QAM tienen energía media de constelación Es=1; QPSK y QAM usan
 etiquetado Gray. Se fija Es/N0 y ritmo de símbolos, no Eb/N0 de la fuente.
@@ -336,27 +357,49 @@ por CRC no forma parte del denominador. Los nombres nuevos son
 Cero errores observados no demuestra probabilidad de error nula. Los CSV conservan
 los recuentos para justificar la muestra y repetir con otras semillas.
 
-## Encargos de diseño del proyecto
+## Casos de estudio y evaluación experimental
 
-El guion del curso plantea tres clientes: descarga de mensajes de una estación
-científica, imágenes de inspección a una estación base y telemetría industrial
-con confirmación tardía. La narrativa no incorpora física RF,
-órbitas o propagación que el motor no simula. Los objetivos y pruebas de aceptación
-figuran en el guion y se resumen en `GUIA_ALUMNADO_PROYECTO.md`.
+El guion establece tres casos: transmisión de mensajes por un enlace satelital,
+imágenes de inspección en un canal desconocido y telemetría con retorno retardado.
+Las especificaciones se indican en el guion y se resumen en
+`GUIA_ALUMNADO_PROYECTO.md`. Se emplean modelos equivalentes de banda base.
 
-Cada encargo requiere candidatos completos, un recorrido experimental que
-justifique las decisiones y comprobación con semillas reservadas. La cadena y
-un ejemplo de contabilidad se entregan explicados, sin preguntas separadas.
-La base común completa evita mezclar implementaciones individuales anteriores:
-este curso se utiliza un único repositorio nuevo de grupo desde la versión de la
-plantilla que confirme el profesor, con los integrantes del equipo como colaboradores.
+Se comparan configuraciones completas mediante controles de parámetros,
+análisis de la aportación de un bloque y dimensionado. Como mínimo se estudian
+8, 10 y 8 configuraciones distintas en A, B y C. Se utilizan semillas reservadas
+para validar el diseño seleccionado. Las fuentes comunes se conservan en
+`datos/proyecto_final/`; **Telemetría de ejemplo** carga la tabla CSV completa.
 
-El expediente exige alternativas completas, una interacción 2×2 de parámetros
-activos, una prueba de retirada, dimensionado de un parámetro de coste y
-aceptación con semillas reservadas. Se conservan como mínimo 8, 10 y 8
-configuraciones distintas en A, B y C, reutilizables entre estudios. La carga
-conjunta se estima en tres o cuatro prácticas, no en tres proyectos separados.
-Los preajustes son referencias: cumplir límites sin ese recorrido experimental
-no completa la entrega. La fuente nueva `datos/proyecto_final/telemetria_prueba.csv`
-se selecciona como **Telemetría de ejemplo** y se transmite como texto UTF-8
-(1668 bytes); el motor no interpreta sus columnas.
+## Ejemplo de duración y tasa útil
+
+Se transmite `quijote_prueba.txt`, de 1424 bytes: 11 paquetes de 128 bytes y uno
+de 16, porque 1424 = 11 × 128 + 16. Se usa sin compresión, Hamming (7,4),
+QPSK, canal plano h=1, desplazamiento cero, ruido desactivado, modelo de un tap,
+LS M=7, D=0, 160 pilotos e intervalo 256; entrega Visualizar y semilla 101.
+
+Cada paquete completo añade 13 bytes de cabecera y 4 de CRC: 128 + 13 + 4 = 145
+bytes, es decir, 1160 bits. Hamming forma 1160 / 4 = 290 palabras de 7 bits:
+2030 bits codificados. QPSK necesita 2030 / 2 = 1015 símbolos por paquete completo.
+
+El paquete final tiene 16 + 13 + 4 = 33 bytes, 264 bits. Hamming produce
+(264 / 4) × 7 = 462 bits codificados y QPSK 462 / 2 = 231 símbolos.
+Por eso el número total de símbolos de las tramas es 11 × 1015 + 231 = 11396.
+No se requiere relleno adicional en esas divisiones.
+
+Cada trama completa de 1015 símbolos se divide en fragmentos de 256, 256, 256
+y 247, con entrenamiento antes de cada fragmento. La final de 231 utiliza un
+fragmento. Hay 11 × 4 + 1 = 45 entrenamientos, cada uno con 160 pilotos y dos
+guardas de 16 períodos.
+
+| Componente | Cálculo | Períodos de símbolo |
+|---|---|---|
+| Símbolos de las tramas | 11 × 1015 + 231 | 11396 |
+| Símbolos de entrenamiento | 45 × 160 | 7200 |
+| Guardas | 45 × (16 + 16) | 1440 |
+| Confirmación y espera | Modo Visualizar | 0 |
+| Duración total | 11396 + 7200 + 1440 | 20036 |
+
+Se recuperan 1424 × 8 = 11392 bits originales. La tasa útil es
+G = 11392 / 20036 = 0.56858 bits originales por período de símbolo.
+La latencia media es 20036 / 12 = 1669.67 períodos por paquete; la duración
+completa es 20036 períodos. Las sumas están en paquetes.csv y entrenamiento.csv.

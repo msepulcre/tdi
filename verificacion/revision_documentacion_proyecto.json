@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-12",
+  "scope": "Revisión de redacción, arquitectura y documentación del proyecto final",
+  "branch": "proyecto-final",
+  "publication": "Sólo local; sin subida a GitHub",
+  "title": "Proyecto final. Diseño de un sistema de comunicaciones",
+  "structure": [
+    "Introducción",
+    "Repositorio y entorno de ejecución",
+    "Arquitectura del sistema: arquitectura, parámetros, interfaz y métricas",
+    "Sesión de laboratorio",
+    "Casos A, B y C",
+    "Evaluación experimental",
+    "Informe y presentación de resultados",
+    "Anexo con cálculo resuelto"
+  ],
+  "documented_configuration_fields": [
+    "calibration_symbols",
+    "channel",
+    "channel_estimator",
+    "channel_memory",
+    "coding",
+    "compression",
+    "decision_depth",
+    "decoder_decision",
+    "delay",
+    "delivery_mode",
+    "doppler_hz",
+    "equalizer",
+    "equalizer_length",
+    "esn0_db",
+    "estimation_regularization",
+    "feedback_symbols",
+    "generators",
+    "interleaver_rows",
+    "lz_window",
+    "max_retransmissions",
+    "modulation",
+    "noise_enabled",
+    "offset",
+    "parity_bits",
+    "pilot_interval",
+    "pilot_symbols",
+    "seed",
+    "source_block_bytes",
+    "step",
+    "symbol_period_ns",
+    "taps",
+    "turnaround_symbols"
+  ],
+  "configuration_fields_covered": 32,
+  "fixed_elements": [
+    "Cabecera de 13 bytes",
+    "CRC32 de 4 bytes",
+    "Guardas calculadas automáticamente"
+  ],
+  "figures": [
+    "Tres casos en la introducción",
+    "Transmisor de izquierda a derecha y receptor de derecha a izquierda",
+    "Figura específica del retorno de telemetría"
+  ],
+  "checks": {
+    "targeted_tests": "11 passed in 26.01s: tests/test_project_color_help.py",
+    "parameter_coverage": "32/32",
+    "manual": "Regenerado, autocontenido y con ayudas para todos los campos",
+    "pdfs": "Compilados en dos pasadas y revisados visualmente; sin avisos de desbordamiento",
+    "removed_editorial_content": "Sin etiquetas de revisión, previsiones de dedicación, límites de extensión ni referencias al curso siguiente en el guion"
+  },
+  "worked_example_verified_with_simulator": {
+    "source_bytes": 1424,
+    "packets": 12,
+    "data_symbols": 11396,
+    "pilot_symbols": 7200,
+    "guard_symbols": 1440,
+    "total_symbol_periods": 20036,
+    "exact_original_bits": 11392,
+    "goodput": 0.5685765621880615,
+    "mean_packet_latency": 1669.6666666666667
+  },
+  "artifacts": {
+    "Guion_Proyecto_final.pdf": {
+      "pages": 14,
+      "sha256": "24d1806d84e138755ba951034671f606544e860eb663d276bb261f775c460603"
+    },
+    "Resolucion_docente_Proyecto_final.pdf": {
+      "pages": 14,
+      "sha256": "a0117e7c300b5d73086d2b06f98df0594804afe5620350f519067503eefe93ef"
+    }
+  }
+}

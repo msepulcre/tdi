@@ -1,81 +1,87 @@
-# Proyecto final: tres encargos de ingeniería
+# Proyecto final. Diseño de un sistema de comunicaciones
 
-Se entrega una base completa común para diseñar, medir y defender tres enlaces.
-El guion LaTeX/PDF proporcionado por el profesor contiene los contratos y la
-explicación resuelta de la cadena y su contabilidad, con un diagrama de bloques.
-El trabajo se organiza como una memoria de diseño, sin un cuestionario por temas.
+El proyecto comprende el diseño, la simulación y la evaluación de tres sistemas
+extremo a extremo. Se proporciona una implementación completa y un panel de
+configuración. El guion en PDF describe la arquitectura, los parámetros
+seleccionables, las métricas y los casos de estudio.
 
-## Repositorio y puesta en marcha
+## Repositorio y ejecución
 
-Este curso, un integrante de cada equipo crea un repositorio privado desde la plantilla
-`msepulcre/tdi` en la versión completa que confirme el profesor. Invita a los
-demás integrantes y al profesor (`msepulcre`); todos clonan ese repositorio.
-Se conservan los repositorios anteriores sin copiar sus funciones encima de la
-base común. Las invitaciones se aceptan antes de colaborar.
+Cada equipo creará un repositorio privado desde la plantilla `msepulcre/tdi`
+proporcionada por el profesor. Un integrante lo crea e invita al resto de
+miembros y al profesor (`msepulcre`) como colaboradores. Todos clonan ese mismo
+repositorio y utilizan el código de la plantilla.
 
-Comprobar el entorno y las pruebas según README; abrir el panel local y reproducir
-el ejemplo resuelto de contabilidad en la sesión guiada. Los signos **?** explican
-cada campo y métrica; **Guía** permite consultar y descargar el manual HTML.
-Las fuentes comunes están en `datos/proyecto_final/`.
+Los comandos del README se ejecutan en una consola desde la raíz del repositorio.
+Después de iniciar Streamlit, se abre un navegador web y se introduce
+`http://127.0.0.1:8501/` en la barra de direcciones. La consola mantiene la
+aplicación en ejecución; el navegador muestra el panel.
 
-## Encargo A: archivo de una estación científica
+## Arquitectura y configuración
 
-Proponer un único perfil para descargar el texto de prueba por el enlace
-satelital simplificado. Canal propio fijo `[1, 0.35+0.15j]`, offset cero y
-Es/N0 de 8, 10 y 12 dB: en cada punto, PER media ≤0.10, goodput ≥0.20 y
-latencia media por paquete ≤6000 símbolos. ACK/NACK 16; espera 32.
-Comparar al menos tres diseños completos y elegir según eficiencia de ocupación,
-integridad y latencia. El relato no añade órbita, propagación espacial ni un
-estándar RF que el simulador no modele.
+El transmisor realiza paquetización, codificación de fuente, formación de tramas,
+codificación de canal y modulación. El receptor estima y ecualiza el canal,
+obtiene decisiones, decodifica, verifica la integridad y reconstruye la fuente.
+El canal se representa mediante el modelo fijado en cada caso.
 
-## Encargo B: inspección con imágenes
+La sección 3.2 del guion especifica las opciones de fuente, tamaño de paquete,
+compresión, código corrector, modulación, canal, receptor, pilotos y retransmisiones.
+La cabecera y la comprobación CRC32 tienen formato fijo; el código corrector se
+selecciona de manera independiente. Los modelos de compresión se generan
+automáticamente y su coste se transmite y contabiliza.
 
-Transmitir la carta RGB de 64×64 por Oculto fijo y Oculto cambio lento,
-a Es/N0=10 dB: en cada escenario, PER media ≤0.10, goodput ≥0.25 y latencia
-media por paquete ≤6000 símbolos. ACK/NACK 16; espera 32.
-Proponer un perfil común o dos modos previamente definidos, caracterizar el
-receptor con observaciones y comparar al menos tres propuestas completas.
-Mostrar una degradación y su recuperación, distinguiendo corrupción y borrados.
-Emitir además un dictamen de transferencia a EPA o EVA, adaptando el diseño si
-procede; no se exige allí cumplir el contrato de los ocultos.
+En **Configurar** se seleccionan parámetros y **Transmitir** ejecuta la simulación.
+**Destino**, **Diagnóstico**, **Ensayos** y **Evaluar** permiten examinar, guardar y
+comparar los resultados. El signo **?** explica cada campo. **Guía** permite
+consultar y descargar el manual HTML.
 
-## Encargo C: telemetría con confirmación tardía
+## Métricas
 
-Seleccionar **Telemetría de ejemplo** para transmitir `telemetria_prueba.csv`
-(96 registros sintéticos, 1668 bytes) como texto,
-por canal plano h=1, offset cero y Es/N0=8 dB. CRC/ARQ con 0–3 reintentos;
-ACK/NACK 16 y espera impuesta de 32 o 2048 símbolos. En cada retorno:
-PER media ≤0.05, goodput ≥0.35 y latencia media ≤6500 símbolos.
-Diseñar la emisión y las políticas de reintento, relacionando compresión,
-paquete, redundancia y coste de intentos fallidos. Comparar 0, 1 y 3 reintentos
-con una protección que muestre pérdidas y contrastar otra más robusta.
-Predecir el coste del retorno largo a partir de los intentos del corto.
+La tasa útil G, llamada goodput en los archivos, es el número de bits originales
+de paquetes recuperados completamente dividido por los períodos de símbolo
+consumidos en toda la transferencia. Un paquete retransmitido sólo aporta una
+copia útil al numerador; todos sus intentos cuentan en la duración.
 
-## Expediente mínimo de diseño
+Se estudian también errores de bit, paquetes incorrectos o perdidos, latencia,
+error de entrenamiento y reconstrucción de imagen. El guion define cada métrica
+y su anexo desarrolla un cálculo numérico completo.
 
-Para cada caso: al menos tres arquitecturas plausibles, un estudio controlado
-2×2 de decisiones relacionadas, retirada o simplificación de una función,
-dimensionado con una frontera de prestaciones y aceptación independiente.
-En A, estudiar compresión×bloque; en B, pilotos×intervalo; en C,
-compresión×bloque bajo retorno caro. Una retirada que no perjudique exige
-reconsiderar su necesidad, sin inventar beneficios.
+## Casos de estudio
 
-Conservar al menos 8 configuraciones distintas en A, 10 en B y 8 en C;
-pueden reutilizarse entre estudios, con tres semillas en comparaciones ruidosas.
-Variar sólo una semilla, un campo inactivo o las condiciones obligatorias de
-aceptación no aumenta el recuento. Un error de validación del formulario tampoco
-es una frontera de prestaciones. Encontrar un preajuste que cumpla no sustituye
-esta evidencia; un preajuste sí puede ser la solución final si se justifica.
+- **A. Transmisión de mensajes mediante un enlace satelital:** texto común,
+  canal `[1, 0.35+0.15j]`, Es/N0=8, 10 y 12 dB. En cada condición:
+  PER media ≤0.10, tasa útil ≥0.20 bits originales/período y latencia media
+  por paquete ≤6000 períodos. Confirmación 16; espera 32.
+- **B. Transmisión de imágenes en un canal desconocido:** carta RGB de 64×64,
+  canales oculto fijo y lento a 10 dB. En cada condición: PER media ≤0.10,
+  tasa útil ≥0.25 y latencia media ≤6000. Confirmación 16; espera 32.
+  Se caracteriza el receptor y se realiza un ensayo adicional con EPA o EVA.
+- **C. Transmisión de telemetría con retorno retardado:** tabla de 96 registros,
+  1668 bytes, seleccionable como **Telemetría de ejemplo**. Canal plano a 8 dB;
+  confirmación 16 y espera de 32 o 2048. CRC y 0–3 retransmisiones.
+  En cada condición: PER media ≤0.05, tasa útil ≥0.35 y latencia media ≤6500.
 
-## Evidencia y entrega
+Las fuentes, modelos y valores impuestos por cada caso se mantienen durante la
+comparación. Las fuentes comunes están en `datos/proyecto_final/`.
 
-Usar semillas 101–103 para explorar y 901–905 para comprobar los diseños
-congelados. Justificar cada decisión con hipótesis, comparación, resultados y
-alternativa descartada; no es necesario un barrido exhaustivo de todos los bloques.
-El informe tiene tres capítulos de diseño y una comparación entre encargos.
-Conservar configuraciones, fuentes, CSV, figuras y versiones; los resultados
-locales se excluyen de Git por defecto, por lo que también se entregan los ZIP
-por el medio indicado por el profesor. Todos los integrantes deben poder reproducir
-la solución y preparar su posible defensa oral.
+## Evaluación experimental
 
-Carga orientativa total: 18–24 horas por integrante además de la sesión, distribuidas entre los tres casos, el análisis, el informe y la defensa; no tres proyectos completos de esa duración. El guion detalla la planificación.
+Se comparan al menos tres configuraciones completas por caso. Se realiza una
+comparación controlada de dos parámetros, un análisis de la aportación de un
+bloque y el dimensionado de un parámetro de coste. Se estudian como mínimo
+8 configuraciones distintas en A, 10 en B y 8 en C, reutilizables entre análisis.
+Los cambios de semilla o de campos inactivos no aumentan el recuento.
+
+Se usan 101–103 para el estudio de configuraciones y 901–905 para validar la
+selección final en cada condición. Un cambio posterior requiere declarar el
+rediseño y utilizar semillas nuevas. Se conserva fuente, configuración,
+recuentos, semillas y archivos de resultados.
+
+## Informe y presentación
+
+El informe técnico presenta los requisitos, configuraciones, estudios, resultados,
+decisiones y validación de cada caso, además de una comparación entre los tres.
+Se entregan el PDF, el enlace al repositorio, los ensayos completos de las
+configuraciones principales y un resumen del resto de simulaciones. Los
+resultados están excluidos de Git por defecto; se conservan los ZIP y CSV.
+Todos los integrantes deben poder reproducirlos y preparar su presentación oral.

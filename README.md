@@ -4,12 +4,10 @@ Código completo de las cuatro prácticas y laboratorio de diseño de un enlace
 de comunicaciones extremo a extremo. El alumnado configura, experimenta y
 justifica sus decisiones en el informe y la presentación oral.
 
-Este curso, cada equipo realiza el proyecto desde un repositorio nuevo,
-creado a partir de la versión completa de la plantilla que confirme el profesor.
-Se invita a los demás integrantes y al profesor; se conservan los repositorios
-previos sin copiar sus implementaciones individuales encima de esta base.
-El encargo se organiza en tres casos de diseño, resumidos en
-[GUIA_ALUMNADO_PROYECTO.md](GUIA_ALUMNADO_PROYECTO.md).
+Cada equipo creará para el proyecto un repositorio privado a partir de la
+plantilla completa proporcionada por el profesor. Un integrante invita al resto
+del equipo y al profesor como colaboradores. Los casos y las condiciones de
+entrega se resumen en [GUIA_ALUMNADO_PROYECTO.md](GUIA_ALUMNADO_PROYECTO.md).
 
 ## Preparación
 
@@ -29,6 +27,9 @@ Como alternativa, con Python 3.12 puede crearse un entorno virtual e instalar
 ```text
 python -m streamlit run app_proyecto_final.py --server.address 127.0.0.1 --browser.gatherUsageStats false
 ```
+
+Abrir un navegador y escribir `http://127.0.0.1:8501/` en la barra de direcciones.
+Mantener la consola abierta mientras se utiliza el panel.
 
 Seleccionar fuente, compresión, código, modulación, canal y receptor; pulsar
 **Transmitir**. Se muestran el texto o imagen recibidos, las constelaciones,
@@ -53,7 +54,7 @@ python -m experiments.proyecto_final --demo text --delivery-mode reliable --max-
 ```
 
 Consultar [PROYECTO_FINAL.md](PROYECTO_FINAL.md) para configuraciones, exportación,
-supuestos y misiones sugeridas. [PRACTICAS_COMPLETAS.md](PRACTICAS_COMPLETAS.md)
+supuestos y casos de estudio. [PRACTICAS_COMPLETAS.md](PRACTICAS_COMPLETAS.md)
 identifica los módulos vigentes y los borradores conservados.
 
 ## Organización
@@ -84,5 +85,5 @@ perforado en la práctica y comprobaciones de referencia.
 - Evaluación de objetivos con varias semillas, guardando cada ensayo completo.
 - Panel apaisado por pestañas: configurar, destino, diagnóstico, ensayos y evaluación.
 
-[GUIA_ALUMNADO_PROYECTO.md](GUIA_ALUMNADO_PROYECTO.md) propone las misiones,
-evidencias para el informe y cuestiones para la defensa oral.
+[GUIA_ALUMNADO_PROYECTO.md](GUIA_ALUMNADO_PROYECTO.md) resume los casos de estudio,
+los resultados que se deben presentar y la exposición oral.
