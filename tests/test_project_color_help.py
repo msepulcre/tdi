@@ -28,6 +28,7 @@ def test_rgb_order_round_trip_and_complete_export(tmp_path):
     assert np.asarray(Image.open(folder/'bloques_perdidos.png')).shape==(2,2)
     assert (folder/'codigo/docs/manual_proyecto_final.html').exists()
     assert (folder/'codigo/docs/cadena_proyecto_final.svg').exists()
+    assert (folder/'codigo/datos/proyecto_final/telemetria_prueba.csv').exists()
 
 
 def test_partial_rgb_pixel_is_marked_entirely_gray():
@@ -90,3 +91,15 @@ def test_gui_fields_have_help_and_manual_available(tmp_path,monkeypatch):
     assert not at.exception
     html = (root/'docs/manual_proyecto_final.html').read_text(encoding='utf-8')
     assert all(f'<h3>{key}</h3>' in html for key in FIELD_HELP)
+
+
+def test_gui_telemetry_uses_the_complete_common_source(tmp_path,monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv('TDI_RESULTS_DIR',str(tmp_path/'ensayos'))
+    root = Path(__file__).resolve().parents[1]
+    at = AppTest.from_file(str(root/'app_proyecto_final.py'),default_timeout=45).run()
+    at.selectbox(key='src_kind').select('Telemetría de ejemplo')
+    next(b for b in at.button if b.label=='Transmitir').click().run()
+    assert not at.exception
+    assert at.session_state['result'].source.data==(root/'datos/proyecto_final/telemetria_prueba.csv').read_bytes()
+    assert len(at.session_state['result'].source.data)==1668

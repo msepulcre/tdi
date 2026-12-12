@@ -6,4 +6,5 @@
 *.docx binary
 *.png binary
 datos/proyecto_final/*.txt text eol=lf
+datos/proyecto_final/*.csv text eol=lf
 

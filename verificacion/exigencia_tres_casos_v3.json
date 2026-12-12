@@ -1,0 +1,60 @@
+{
+  "scope": "Tres casos y evidencia de diseño suficiente; auditoría de atajos por preajustes",
+  "material_revision": 3,
+  "student_pdf_pages": 10,
+  "teacher_pdf_pages": 14,
+  "cases": [
+    "A: eficiencia de mensajes en ventana de descarga",
+    "B: imágenes, caracterización y seguimiento",
+    "C: telemetría y retorno caro"
+  ],
+  "design_dossier": [
+    "Tres arquitecturas plausibles",
+    "Interacción controlada 2×2",
+    "Retirada o simplificación de una función",
+    "Dimensionado y frontera de prestaciones",
+    "Aceptación independiente"
+  ],
+  "minimum_distinct_configurations": {
+    "A": 8,
+    "B": 10,
+    "C": 8
+  },
+  "hours_per_person_outside_session": [
+    18,
+    24
+  ],
+  "new_reference_runs": {
+    "audit_and_design": 101,
+    "redesign_acceptance": 25,
+    "updated_EPA_transfer": 3,
+    "total": 129
+  },
+  "exploration_seeds": [
+    101,
+    102,
+    103
+  ],
+  "new_redesign_acceptance_seeds": [
+    1901,
+    1902,
+    1903,
+    1904,
+    1905
+  ],
+  "redesigns": [
+    "A: dura tras observar empate de prestaciones al retirar LLR",
+    "B: 128 pilotos frente a 160 tras estudiar presupuesto×intervalo"
+  ],
+  "redesigns_meet_each_condition_in_sample": true,
+  "case_C_acceptance_meets_each_return_in_sample": true,
+  "checks": [
+    "237 pruebas superadas en 42.72 s",
+    "Telemetría seleccionable directamente en el GUI, con 1668 bytes exactos",
+    "La fuente CSV se incluye en la instantánea exportada de código",
+    "Predicción de coste de retorno verificada en nueve parejas de ensayos",
+    "PDF compilados en dos pasadas y revisados visualmente; sin cajas desbordadas",
+    "Eliminadas las referencias a que hay un solo equipo en los materiales vigentes"
+  ],
+  "publication": "Rama proyecto-final local; sin subir a GitHub"
+}

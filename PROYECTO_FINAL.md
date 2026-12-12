@@ -338,9 +338,9 @@ los recuentos para justificar la muestra y repetir con otras semillas.
 
 ## Encargos de diseño del proyecto
 
-El guion del curso plantea dos clientes: descarga de mensajes de una estación
-científica por un enlace satelital simplificado y transmisión de imágenes desde
-una unidad de inspección a una estación base. La narrativa no incorpora física RF,
+El guion del curso plantea tres clientes: descarga de mensajes de una estación
+científica, imágenes de inspección a una estación base y telemetría industrial
+con confirmación tardía. La narrativa no incorpora física RF,
 órbitas o propagación que el motor no simula. Los objetivos y pruebas de aceptación
 figuran en el guion y se resumen en `GUIA_ALUMNADO_PROYECTO.md`.
 
@@ -349,4 +349,14 @@ justifique las decisiones y comprobación con semillas reservadas. La cadena y
 un ejemplo de contabilidad se entregan explicados, sin preguntas separadas.
 La base común completa evita mezclar implementaciones individuales anteriores:
 este curso se utiliza un único repositorio nuevo de grupo desde la versión de la
-plantilla que confirme el profesor, con los tres integrantes como colaboradores.
+plantilla que confirme el profesor, con los integrantes del equipo como colaboradores.
+
+El expediente exige alternativas completas, una interacción 2×2 de parámetros
+activos, una prueba de retirada, dimensionado de un parámetro de coste y
+aceptación con semillas reservadas. Se conservan como mínimo 8, 10 y 8
+configuraciones distintas en A, B y C, reutilizables entre estudios. La carga
+conjunta se estima en tres o cuatro prácticas, no en tres proyectos separados.
+Los preajustes son referencias: cumplir límites sin ese recorrido experimental
+no completa la entrega. La fuente nueva `datos/proyecto_final/telemetria_prueba.csv`
+se selecciona como **Telemetría de ejemplo** y se transmite como texto UTF-8
+(1668 bytes); el motor no interpreta sus columnas.

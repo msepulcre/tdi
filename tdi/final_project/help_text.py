@@ -36,7 +36,7 @@ FIELD_HELP = {
 
 UI_HELP = {
     'preset': 'Carga valores coherentes para explorar. Hay que pulsar Aplicar y después Transmitir. No selecciona automáticamente otra fuente ni es una solución óptima. Los resultados actuales se conservan hasta transmitir.',
-    'source': 'Texto usa bytes UTF-8. Imagen de ejemplo es una carta RGB de 64×64 (12288 bytes). Cargar imagen transmite sus píxeles RGB, sin el contenedor PNG/JPEG. Una fuente cargada recupera exactamente los bytes del ensayo guardado.',
+    'source': 'Texto usa bytes UTF-8. Imagen de ejemplo es una carta RGB de 64×64 (12288 bytes). Telemetría de ejemplo carga los 96 registros CSV sintéticos del caso C (1668 bytes), como texto completo. Cargar imagen transmite píxeles RGB, sin el contenedor PNG/JPEG. Una fuente cargada recupera exactamente los bytes del ensayo guardado.',
     'text': 'Contenido UTF-8 que realmente se transmitirá al elegir Texto; caracteres acentuados pueden ocupar varios bytes. El visor sustituye secuencias inválidas y usa ? para bloques no entregados.',
     'upload': 'Selecciona PNG, JPEG o BMP y elige Cargar imagen como fuente. Se convierte a RGB uint8 y se transmiten tres bytes por píxel. Límite de fuente: 262144 bytes; reduce la resolución de imágenes grandes antes de cargarlas.',
     'diagnostic': 'Constelaciones: hasta 10000 muestras iniciales. Errores/aprendizaje: toda la transmisión; MSE sobre entrenamiento. Canal estimado muestra el último ajuste. Imagen diferencia promedia |ΔR|, |ΔG| y |ΔB|; no es una métrica perceptual.',

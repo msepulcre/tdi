@@ -119,7 +119,8 @@ def code_provenance(root, destination):
     files += [root/name for name in ('app_proyecto_final.py','experiments/proyecto_final.py',
                                     'experiments/comparar_entrega.py','experiments/evaluar_diseno.py',
                                     'experiments/generar_manual.py','docs/manual_proyecto_final.html',
-                                    'PROYECTO_FINAL.md','docs/cadena_proyecto_final.svg') if (root/name).exists()]
+                                    'PROYECTO_FINAL.md','docs/cadena_proyecto_final.svg',
+                                    'datos/proyecto_final/telemetria_prueba.csv') if (root/name).exists()]
     hashes = {}
     for path in files:
         relative = path.relative_to(root)

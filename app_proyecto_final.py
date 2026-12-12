@@ -120,7 +120,7 @@ with setup:
         with source_tab:
             left,right = st.columns([2,1])
             with left:
-                choices = ['Texto','Imagen de ejemplo','Cargar imagen']
+                choices = ['Texto','Imagen de ejemplo','Telemetría de ejemplo','Cargar imagen']
                 if 'loaded_source' in st.session_state:
                     choices.insert(0,'Fuente del experimento cargado')
                 source_choice = st.selectbox('Fuente de información',choices,key='src_kind',help=UI_HELP['source'])
@@ -206,6 +206,8 @@ with setup:
                     data = text_source(text)
                 elif source_choice=='Imagen de ejemplo':
                     data = demo_image()
+                elif source_choice=='Telemetría de ejemplo':
+                    data = text_source((ROOT/'datos/proyecto_final/telemetria_prueba.csv').read_text(encoding='utf-8'))
                 else:
                     if uploaded is None:
                         raise ValueError('Selecciona una imagen')

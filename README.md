@@ -4,11 +4,11 @@ Código completo de las cuatro prácticas y laboratorio de diseño de un enlace
 de comunicaciones extremo a extremo. El alumnado configura, experimenta y
 justifica sus decisiones en el informe y la presentación oral.
 
-Este curso, el proyecto se realiza desde un único repositorio nuevo del grupo,
+Este curso, cada equipo realiza el proyecto desde un repositorio nuevo,
 creado a partir de la versión completa de la plantilla que confirme el profesor.
 Se invita a los demás integrantes y al profesor; se conservan los repositorios
 previos sin copiar sus implementaciones individuales encima de esta base.
-El encargo se organiza en dos casos de diseño, resumidos en
+El encargo se organiza en tres casos de diseño, resumidos en
 [GUIA_ALUMNADO_PROYECTO.md](GUIA_ALUMNADO_PROYECTO.md).
 
 ## Preparación
