@@ -1,5 +1,6 @@
 """Genera el manual HTML autocontenido sin dependencias de conversión externas."""
 from html import escape
+import base64
 from pathlib import Path
 import re
 from tdi.final_project.config import LinkConfig
@@ -58,6 +59,16 @@ def render_markdown(source):
                 table.append(cells)
             continue
         close_table()
+        picture = re.fullmatch(r'!\[([^]]*)\]\((docs/[\w./-]+\.(?:svg|png))\)',line)
+        if picture:
+            flush(); close_list()
+            path = (ROOT/picture[2]).resolve()
+            if not path.is_relative_to(ROOT/'docs'):
+                raise ValueError('Imagen del manual fuera de docs')
+            mime = 'image/svg+xml' if path.suffix=='.svg' else 'image/png'
+            encoded = base64.b64encode(path.read_bytes()).decode('ascii')
+            output.append(f'<figure><img alt="{escape(picture[1])}" style="width:100%;height:auto" src="data:{mime};base64,{encoded}"></figure>')
+            continue
         heading = re.match(r'^(#{1,3}) (.*)',line)
         item = re.match(r'^(?:- |\d+\. )(.*)',line)
         if heading:

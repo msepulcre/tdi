@@ -9,6 +9,8 @@ ejecutada aunque se modifiquen después los controles.
 
 La cadena es:
 
+![Diagrama de bloques del enlace y retorno ARQ](docs/cadena_proyecto_final.svg)
+
 fuente de bytes → bloques independientes → compresión → cabecera/modelo/CRC32
 → FEC → scrambler conocido → modulación → guardas/pilotos/canal → estimación
 y ecualización → decisión → descrambler → FEC → CRC/descompresión → destino.
@@ -16,6 +18,34 @@ y ecualización → decisión → descrambler → FEC → CRC/descompresión →
 El scrambler es una secuencia pseudoaleatoria compartida que se aplica por XOR
 después de FEC y se invierte antes de decodificar. Reduce el sesgo y las largas
 rachas del flujo modulado; no se usa el original para corregir datos recibidos.
+
+## Ejemplo resuelto de integración y coste
+
+Para el texto común de `datos/proyecto_final/quijote_prueba.txt` (1424 bytes),
+seleccionar sin compresión, bloques de 128 bytes, Hamming r=3, QPSK,
+canal plano h=1 y offset cero, ruido desactivado, modelo de un tap, LS M=7,
+D=0, 160 pilotos e intervalo 256; entrega Visualizar, una fila de entrelazado
+y semilla 101. Se fijan 12 paquetes: 11 de 128 bytes y uno de 16.
+
+Cada paquete completo contiene 1024 bits originales y 136 de cabecera/CRC:
+1160 bits antes de FEC. Hamming (7,4) da 2030 bits y QPSK 1015 símbolos.
+El paquete final da 231 símbolos. No se necesita relleno adicional en este ejemplo.
+Los datos se dividen en 45 fragmentos, con un entrenamiento y dos guardas por fragmento.
+
+| Concepto | Usos |
+|---|---|
+| Datos: 11 × 1015 + 231 | 11396 |
+| Pilotos: 45 × 160 | 7200 |
+| Guardas: 45 × 32 | 1440 |
+| Retorno y espera en Visualizar | 0 |
+| Total | 20036 |
+
+Con recuperación exacta, goodput = 8 × 1424 / 20036 = 0.56858 bits originales/uso;
+latencia media = 20036 / 12 = 1669.67 símbolos/paquete. Las sumas se comprueban en
+paquetes.csv y entrenamiento.csv. Una BER pequeña no asegura exactitud: un error
+residual en cabecera o datos comprimidos puede inutilizar un bloque entero.
+El original sólo calcula estas métricas; no decide ACK ni completa datos perdidos.
+Este ejemplo y el diagrama se entregan resueltos como explicación del prototipo.
 
 ## Fuentes y compresión
 
@@ -169,8 +199,9 @@ El MSE mostrado es **de entrenamiento**: residuo tras ajustar LS o error anterio
 a cada actualización LMS/NLMS. No es una estimación independiente del error de
 generalización. Los taps estimados se exportan en `entrenamiento.csv`.
 
-Se supone sincronización de símbolo y límites/longitud de trama conocidos. Los
-metadatos de fuente sí se transmiten por el canal. No se simulan adquisición de
+Se supone sincronización de símbolo y límites/longitud de trama conocidos. El
+tipo y las dimensiones de la fuente se fijan en el escenario. Los metadatos de
+compresión y las longitudes de bloque sí se transmiten por el canal. No se simulan adquisición de
 trama, CFO, pulsos de conformación, retardos fraccionarios ni sincronización RF.
 
 ## Resultados y reproducción
@@ -305,14 +336,17 @@ por CRC no forma parte del denominador. Los nombres nuevos son
 Cero errores observados no demuestra probabilidad de error nula. Los CSV conservan
 los recuentos para justificar la muestra y repetir con otras semillas.
 
-## Misiones sugeridas para el grupo
+## Encargos de diseño del proyecto
 
-1. Verificar el enlace sin ruido y explicar todas las sobrecargas.
-2. Elegir compresión para texto e imagen considerando su coste neto.
-3. Comparar modulaciones y protección a igual Es/N0 y ritmo de símbolos.
-4. Sondear el canal oculto fijo y justificar memoria, longitud y retardo.
-5. Explorar el coste de pilotos y el seguimiento en los canales variables.
-6. Elegir un límite de retransmisiones valorando entrega, latencia y goodput;
-   aumentar el coste de retorno y explicar cuándo deja de compensar.
-7. Guardar evidencia, repetir con otras semillas y defender una configuración
-   recomendada, otra descartada y los límites de las conclusiones.
+El guion del curso plantea dos clientes: descarga de mensajes de una estación
+científica por un enlace satelital simplificado y transmisión de imágenes desde
+una unidad de inspección a una estación base. La narrativa no incorpora física RF,
+órbitas o propagación que el motor no simula. Los objetivos y pruebas de aceptación
+figuran en el guion y se resumen en `GUIA_ALUMNADO_PROYECTO.md`.
+
+Cada encargo requiere candidatos completos, un recorrido experimental que
+justifique las decisiones y comprobación con semillas reservadas. La cadena y
+un ejemplo de contabilidad se entregan explicados, sin preguntas separadas.
+La base común completa evita mezclar implementaciones individuales anteriores:
+este curso se utiliza un único repositorio nuevo de grupo desde la versión de la
+plantilla que confirme el profesor, con los tres integrantes como colaboradores.

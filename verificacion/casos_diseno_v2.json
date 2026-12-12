@@ -1,0 +1,36 @@
+{
+  "scope": "Guion y referencia docente reorganizados en dos encargos de diseño",
+  "material_revision": 2,
+  "student_pdf_pages": 8,
+  "teacher_pdf_pages": 8,
+  "structure": [
+    "Un repositorio privado nuevo de grupo este curso, desde la plantilla completa confirmada por el profesor",
+    "Cadena, diagrama de bloques y ejemplo de contabilidad facilitados resueltos",
+    "Encargo A: archivo de una estación científica con enlace satelital simplificado",
+    "Encargo B: imágenes de inspección a una estación base, en canal fijo y variable",
+    "Candidatos completos y justificación experimental, sin cuestionario por temas",
+    "Memoria de diseño, pruebas de aceptación y posible defensa oral"
+  ],
+  "reference_runs": {
+    "exploration_and_acceptance": 76,
+    "epa_transfer": 6,
+    "controlled_visual_demonstration": 2,
+    "total_new": 84,
+    "exploration_seeds": [101,102,103],
+    "acceptance_seeds": [901,902,903,904,905],
+    "all_acceptance_conditions_met_in_sample": true,
+    "source": "material_revisado_practicas/TDI_Proyecto_final_solucion_docente_2026-2027/resultados_casos",
+    "historical_diagnostics": "326 ensayos de v1 conservados para consulta, sin convertirlos en tareas obligatorias"
+  },
+  "checks": [
+    "Dos pasadas pdflatex por documento, sin errores ni cajas desbordadas",
+    "Revisión visual de las páginas, diagrama e ilustraciones vectoriales originales",
+    "Texto común idéntico a ocho copias del fragmento integrado, 1424 bytes",
+    "PNG común idéntico a la carta RGB integrada, 12288 bytes de píxeles",
+    "Ejemplo resuelto reproducido: 12 paquetes, 20036 usos, 7200 pilotos y 1440 de guarda",
+    "Diagrama embebido en el manual HTML autocontenido y conservado en los ensayos exportados"
+  ],
+  "test_scope": "tests/test_project_color_help.py: 10 pruebas",
+  "publication": "Cambios locales en proyecto-final. El guion exige confirmar la versión completa antes de crear el repositorio del alumnado; no se ha actualizado GitHub.",
+  "previous_material": "PDF y fuentes de la primera versión guardados en versiones_previas/v1 de cada proyecto LaTeX"
+}

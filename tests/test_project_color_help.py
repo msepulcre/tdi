@@ -27,6 +27,7 @@ def test_rgb_order_round_trip_and_complete_export(tmp_path):
     assert np.array_equal(np.asarray(Image.open(folder/'recibida.png')),pixels)
     assert np.asarray(Image.open(folder/'bloques_perdidos.png')).shape==(2,2)
     assert (folder/'codigo/docs/manual_proyecto_final.html').exists()
+    assert (folder/'codigo/docs/cadena_proyecto_final.svg').exists()
 
 
 def test_partial_rgb_pixel_is_marked_entirely_gray():
