@@ -122,7 +122,7 @@ def select(label,field,options):
              'profile_epa':'EPA · perfil publicado','profile_eva':'EVA · perfil publicado',
              'profile_eva_mobile':'EVA · Doppler aproximado','direct':'Calibrado, sin ecualización',
              'ls':'Ecualizador LS','lms':'LMS','nlms':'NLMS','hard':'Dura','soft':'Blanda · LLR',
-             'ridge':'LS regularizado','estimated_mmse':'MMSE · canal estimado',
+             'ridge':'MAP con previa gaussiana','estimated_mmse':'MMSE · canal estimado',
              'wiener_oracle':'Wiener · referencia ideal','visualize':'Visualizar errores',
              'reliable':'CRC y retransmisiones'}
     if field=='channel_estimator':
@@ -243,7 +243,7 @@ with setup, st.container(key='panel_enlace'):
             with memory:
                 cfg['channel_memory'] = integer('Taps','channel_memory',1,16)
             with regularization:
-                cfg['estimation_regularization'] = decimal('Peso LS reg.','estimation_regularization',0.,10000.,.1)
+                cfg['estimation_regularization'] = decimal('Peso MAP λ','estimation_regularization',0.,10000.,.1)
             cfg['kalman_process_ratio'] = decimal('Q/R de Kalman','kalman_process_ratio',0.,1.,.00001,'%.6f')
             block('R1 Separación de pilotos y datos', fixed=True)
         with channel_col:

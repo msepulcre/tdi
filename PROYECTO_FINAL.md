@@ -149,9 +149,9 @@ Las entradas son las muestras de entrenamiento recibidas y los pilotos transmiti
 
 | Parámetro | Opciones y significado |
 |---|---|
-| Estimador | Mínimos cuadrados (LS), LS regularizado o Kalman. |
+| Estimador | Mínimos cuadrados (LS), MAP con previa gaussiana (LS regularizado) o Kalman. |
 | Memoria del modelo | Entre 1 y 16 coeficientes estimados. Es el número de coeficientes, no el orden del filtro ni la longitud del ecualizador. |
-| Regularización | Entre 0 y 10000. Sólo en LS regularizado; penaliza los coeficientes del canal, no el desplazamiento. |
+| Peso MAP λ | Entre 0 y 10000. Cociente entre la varianza del ruido y la varianza previa común de los taps. El desplazamiento se ajusta libremente. Con λ = 0 se recupera LS. |
 | Variación de Kalman | Q/R, entre 0 y 1 por período de símbolo. |
 
 Kalman conserva la estimación y su incertidumbre entre entrenamientos. Arranca con LS, predice los taps como un paseo aleatorio y corrige con pilotos. El desplazamiento se supone constante. Q/R = 0 supone taps fijos. Aumentarlo da más peso a los pilotos recientes.
@@ -411,9 +411,11 @@ Receptores:
 - Wiener ideal: referencia que conoce el canal, disponible sólo en canales
   conocidos, con el modelo de símbolos blancos de media cero.
 
-El estimador de canal puede ser LS, LS regularizado (ridge complejo) o Kalman. Ridge
-penaliza los taps hacia cero y deja libre el offset; su parámetro controla el
-compromiso entre sesgo y varianza. El residuo de ese ajuste es un proxy de
+El estimador MAP supone ruido gaussiano blanco y una previa gaussiana de media
+cero con varianza común para los taps independientes. Maximizar la posterior
+equivale a minimizar el error cuadrático de los pilotos más λ veces la energía
+de los taps. Esa solución es el LS regularizado. El peso λ controla cuánto se
+aproximan los taps a cero. El desplazamiento se ajusta libremente. El residuo de ese ajuste es un proxy de
 ruido/modelado, no una estimación insesgada garantizada. No se usa la potencia
 verdadera de ruido para diseñar el MMSE de canal estimado. El receptor blando
 calibra después su modelo efectivo con pilotos reservados.

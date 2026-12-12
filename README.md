@@ -79,7 +79,7 @@ perforado en la práctica y comprobaciones de referencia.
 
 - Viterbi blando mediante LLR, calibrado con pilotos reservados.
 - Entrelazado por bloques y Reed–Solomon acortado sobre GF(256).
-- Estimación LS, LS regularizado y Kalman. Ecualización ZF y MMSE con canal estimado
+- Estimación LS, MAP con previa gaussiana y Kalman. Ecualización ZF y MMSE con canal estimado
   y seguimiento LMS/NLMS dirigido por decisiones.
 - Perfiles EPA/EVA publicados y adaptados a una rejilla de símbolos; variante móvil
   con Doppler por trayecto y escenario oculto extendido.
