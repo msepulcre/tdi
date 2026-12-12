@@ -32,6 +32,11 @@ El modo de entrega permite visualizar daños en un solo envío o usar CRC con
 retransmisiones limitadas. El retorno ACK/NACK se modela ideal, con duración y
 espera configurables que cuentan en el rendimiento y la latencia.
 
+Cada campo y métrica tiene un signo **?** con una explicación emergente. En
+**Guía** puede consultarse y descargarse el [manual HTML](docs/manual_proyecto_final.html).
+Las imágenes cargadas y el ejemplo integrado se transmiten en RGB, sin el
+contenedor PNG/JPEG; se mantiene la carga de ensayos antiguos en gris.
+
 También puede ejecutarse el mismo motor sin interfaz:
 
 ```text

@@ -253,6 +253,18 @@ def simulate(source: Source, config: LinkConfig) -> SimulationResult:
     # Nombres nuevos precisan el denominador en ARQ. Se conservan los nombres
     # históricos para no romper los análisis CSV de la primera versión.
     metrics['source_ber_on_delivered_blocks'] = metrics['source_ber_on_decodable_blocks']
-    metrics['image_mse_on_delivered_pixels'] = metrics['image_mse_on_decodable_pixels']
+    if source.kind=='image':
+        image_valid = valid.reshape(source.shape)
+        pixel_valid = image_valid.all(axis=-1) if image_valid.ndim==3 else image_valid
+        delta = reference.reshape(source.shape).astype(float)-reconstructed.reshape(source.shape)
+        image_mse = float(np.mean(delta[pixel_valid]**2)) if np.any(pixel_valid) else None
+        metrics['image_mse_on_decodable_pixels'] = image_mse
+        metrics['image_mse_on_delivered_pixels'] = image_mse
+        metrics['delivered_pixels'] = int(pixel_valid.sum())
+        metrics['image_pixels'] = int(pixel_valid.size)
+    else:
+        metrics['image_mse_on_delivered_pixels'] = None
+        metrics['delivered_pixels'] = None
+        metrics['image_pixels'] = None
     return SimulationResult(config,source,bytes(output),valid,metrics,packets,chunks,
                             np.vstack(scatter) if scatter else np.empty((0,3)),np.asarray(pilot_curves),attempts,channel.public_metadata())

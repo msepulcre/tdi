@@ -21,8 +21,10 @@ rachas del flujo modulado; no se usa el original para corregir datos recibidos.
 
 - Texto UTF-8: bytes reales, incluidos caracteres acentuados. Una secuencia UTF-8
   dañada se representa con el carácter de sustitución del visor.
-- Imagen: se carga PNG/JPEG/BMP y se transmiten los píxeles grises uint8, no el
-  contenedor del archivo. Siempre puede representarse el resultado.
+- Imagen: se carga PNG/JPEG/BMP y se transmiten los píxeles RGB uint8, tres bytes
+  por píxel en orden R, G, B y filas consecutivas, no el contenedor del archivo.
+  El ejemplo en color tiene 64 × 64 píxeles (12288 bytes). También se admiten
+  matrices grises y se siguen cargando los ensayos antiguos de escala de grises.
 - Ejemplos integrados: fragmento inicial normalizado del Quijote e imagen sintética.
 
 El tamaño configurable es el número de bytes originales por paquete (8–1024).
@@ -32,7 +34,8 @@ literales y referencias, sin una segunda etapa de Huffman. Las longitudes reales
 de todos estos datos cuentan en el rendimiento. Es posible que no compriman.
 
 Un bloque que no se puede descomprimir se considera borrado: '?' en texto y gris
-128 en imagen. Se conserva su posición y longitud. `bytes_entregados.npy` y
+128 en imagen. En RGB, si falta cualquier componente de un píxel se muestran
+sus tres componentes en gris. Se conserva su posición y longitud. `bytes_entregados.npy` y
 `bloques_perdidos.png` distinguen esos marcadores de información recibida.
 Un CRC incorrecto se registra, pero el modo de visualización intenta descomprimir
 y mostrar los datos dañados si su estructura lo permite. Nunca se sustituye
@@ -197,7 +200,7 @@ en el historial. No se sobrescriben ensayos. La descarga ZIP contiene lo mismo
 que la carpeta local. La variable `TDI_RESULTS_DIR` permite cambiar el directorio
 del historial antes de arrancar la app.
 
-Desde la barra lateral se puede cargar fuente y configuración y retransmitir.
+Desde la pestaña Ensayos se puede cargar fuente y configuración y retransmitir.
 Para repetir desde consola:
 
 ```text
@@ -241,6 +244,13 @@ Los puntos de partida son configuraciones válidas para explorar, no soluciones
 óptimas. Se conserva la última transmisión al modificar controles o aplicar un
 punto de partida; sólo **Transmitir** cambia los resultados.
 
+Cada campo y métrica incluye un signo **?** junto a su etiqueta. Al pasar el
+puntero o activar el icono se muestra una ayuda breve: significado, unidades,
+coste y cuándo actúa el parámetro. En **Guía** se consulta el manual HTML completo
+en el propio panel o se descarga para abrirlo sin conexión. La copia local es
+`docs/manual_proyecto_final.html`; se regenera con
+`python -m experiments.generar_manual` a partir de este documento y las ayudas.
+
 En **Evaluar** se utiliza la configuración realmente ejecutada y la misma fuente,
 con 3–20 semillas consecutivas. Cada ejecución se guarda íntegra. El resumen
 compara medias observadas de error de paquete, goodput y latencia con objetivos
@@ -265,8 +275,12 @@ Los resúmenes se conservan en `resultados/proyecto_final/evaluaciones/`, con
 - Ratio neto de fuente: bits de trama **del primer envío**, incluidos modelos,
   cabeceras y CRC, divididos por bits originales; mayor que uno es expansión.
   No cambia por repetir. `wire_bits_including_metadata` sí acumula los reenvíos.
-- BER de fuente y MSE de imagen condicionados a bloques entregados: leerlos
+- BER de fuente y MSE de imagen condicionados a datos entregados: leerlos
   junto con la tasa de borrados para evitar el sesgo de ignorar bloques perdidos.
+  En RGB, el MSE promedia los errores cuadrados de R/G/B sólo en píxeles cuyos
+  tres bytes se entregaron. `delivered_pixels` indica su denominador.
+  La figura de diferencia muestra la media de diferencias absolutas entre
+  componentes; incluye los marcadores de borrado y no mide calidad perceptual.
 - Reconstrucción exacta: exige todos los bytes correctos y ningún borrado.
 - Retransmisiones: intentos totales menos número de paquetes originales.
 - Latencia por paquete: periodos de símbolo desde su primer envío hasta que se

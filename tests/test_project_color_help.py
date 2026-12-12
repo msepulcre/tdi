@@ -1,0 +1,91 @@
+"""RGB, compatibilidad gris, borrados y ayudas visibles junto a cada campo."""
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+import json
+import numpy as np
+from PIL import Image
+import pytest
+from tdi.final_project.sources import Source,image_source,demo_image
+from tdi.final_project.config import LinkConfig
+from tdi.final_project.help_text import FIELD_HELP
+from tdi.final_project.simulation import simulate
+from tdi.final_project.reporting import received_image,save_experiment,load_experiment
+
+
+def test_rgb_order_round_trip_and_complete_export(tmp_path):
+    pixels = np.array([[[255,0,0],[0,255,0]],[[0,0,255],[12,34,56]]],dtype=np.uint8)
+    source = image_source(Image.fromarray(pixels))
+    assert source.shape==(2,2,3) and source.data[:6]==bytes([255,0,0,0,255,0])
+    result = simulate(source,LinkConfig(noise_enabled=False,source_block_bytes=8))
+    assert np.array_equal(received_image(result),pixels)
+    assert result.metrics['image_pixels']==4 and result.metrics['delivered_pixels']==4
+    assert result.metrics['image_mse_on_delivered_pixels']==0
+    folder = save_experiment(result,tmp_path)
+    assert load_experiment(folder)[0]==source
+    assert np.array_equal(np.asarray(Image.open(folder/'original.png')),pixels)
+    assert np.array_equal(np.asarray(Image.open(folder/'recibida.png')),pixels)
+    assert np.asarray(Image.open(folder/'bloques_perdidos.png')).shape==(2,2)
+    assert (folder/'codigo/docs/manual_proyecto_final.html').exists()
+
+
+def test_partial_rgb_pixel_is_marked_entirely_gray():
+    source = image_source(np.array([[[1,2,3],[4,5,6]]],dtype=np.uint8))
+    result = SimpleNamespace(source=source,reconstructed=bytes([7,8,9,10,11,12]),
+                             valid_bytes=np.array([True,False,True,True,True,True]))
+    assert np.array_equal(received_image(result),[[[128,128,128],[10,11,12]]])
+
+
+def test_color_mse_uses_only_complete_pixels(monkeypatch):
+    # Un tamaño de paquete no múltiplo de tres puede cortar un píxel RGB.
+    import tdi.final_project.simulation as simulation
+    source = image_source(np.arange(24,dtype=np.uint8).reshape(2,4,3))
+    original_decode = simulation.decode_frame
+    calls = []
+    def decode(frame,limit):
+        calls.append(1)
+        return (None,False) if len(calls)==1 else original_decode(frame,limit)
+    monkeypatch.setattr(simulation,'decode_frame',decode)
+    result = simulate(source,LinkConfig(source_block_bytes=8,noise_enabled=False))
+    assert result.metrics['delivered_pixels']==5  # 8 bytes perdidos afectan a 3 píxeles.
+    assert result.metrics['image_mse_on_delivered_pixels']==0
+    assert np.all(received_image(result).reshape(-1,3)[:3]==128)
+
+
+def test_gray_still_loads_with_old_schema(tmp_path):
+    source = image_source(np.arange(16,dtype=np.uint8).reshape(4,4))
+    folder = save_experiment(simulate(source,LinkConfig(noise_enabled=False)),tmp_path)
+    envelope = json.loads((folder/'configuracion.json').read_text(encoding='utf-8'))
+    envelope['schema'] = 1
+    (folder/'configuracion.json').write_text(json.dumps(envelope),encoding='utf-8')
+    restored,_ = load_experiment(folder)
+    assert restored==source and len(restored.shape)==2
+
+
+@pytest.mark.parametrize('shape',[(2,2,4),(2,2,1),(2,),(-1,4)])
+def test_invalid_image_dimensions_rejected(shape):
+    with pytest.raises(ValueError):
+        Source(bytes(16),'image',shape)
+
+
+def test_demo_is_color_and_help_covers_every_parameter():
+    sample = demo_image()
+    assert sample.shape==(64,64,3) and len(sample.data)==12288
+    array = np.frombuffer(sample.data,np.uint8).reshape(sample.shape)
+    assert np.any(array[:,:,0]!=array[:,:,1])
+    assert set(FIELD_HELP)==set(LinkConfig().to_dict())
+
+
+def test_gui_fields_have_help_and_manual_available(tmp_path,monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv('TDI_RESULTS_DIR',str(tmp_path/'ensayos'))
+    root = Path(__file__).resolve().parents[1]
+    at = AppTest.from_file(str(root/'app_proyecto_final.py'),default_timeout=45).run()
+    assert not at.exception
+    for collection in (at.selectbox,at.number_input,at.slider,at.checkbox,at.text_input,at.text_area,at.multiselect):
+        for field in collection:
+            assert field.proto.help,field.label
+    next(c for c in at.checkbox if c.label=='Consultar el manual HTML completo').check().run()
+    assert not at.exception
+    html = (root/'docs/manual_proyecto_final.html').read_text(encoding='utf-8')
+    assert all(f'<h3>{key}</h3>' in html for key in FIELD_HELP)

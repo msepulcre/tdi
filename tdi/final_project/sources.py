@@ -1,4 +1,4 @@
-"""Fuentes reproducibles: bytes de texto o píxeles grises, sin contenedor corrupto."""
+"""Fuentes reproducibles: texto o píxeles uint8 (gris/RGB), sin contenedor corrupto."""
 from dataclasses import dataclass
 import hashlib
 import numpy as np
@@ -17,8 +17,10 @@ class Source:
             raise ValueError('La fuente debe contener entre 1 y 262144 bytes')
         if self.kind not in ('text','image','binary'):
             raise ValueError('Tipo de fuente inválido')
-        if self.kind=='image' and (len(self.shape)!=2 or any(type(v) is not int or v<1 for v in self.shape)
-                                   or self.shape[0]*self.shape[1]!=len(self.data)):
+        if self.kind=='image' and (len(self.shape) not in (2,3)
+                or any(type(v) is not int or v<1 for v in self.shape)
+                or (len(self.shape)==3 and self.shape[2]!=3)
+                or int(np.prod(self.shape))!=len(self.data)):
             raise ValueError('Dimensiones de imagen incompatibles')
 
     def metadata(self):
@@ -31,10 +33,12 @@ def text_source(text):
 
 
 def image_source(image):
-    a = np.asarray(image.convert('L') if isinstance(image,Image.Image) else image)
-    if a.ndim!=2 or a.dtype!=np.uint8:
-        raise ValueError('La imagen debe ser una matriz uint8 de escala de grises')
-    return Source(a.tobytes(),'image',tuple(a.shape),'imagen gris')
+    # Las matrices grises y los ensayos antiguos siguen admitiéndose. Las
+    # cargas de PIL se convierten a RGB, incluidas imágenes de paleta/RGBA.
+    a = np.asarray(image.convert('RGB') if isinstance(image,Image.Image) else image)
+    if a.dtype!=np.uint8 or not (a.ndim==2 or (a.ndim==3 and a.shape[2]==3)):
+        raise ValueError('La imagen debe ser una matriz uint8 gris o RGB')
+    return Source(a.tobytes(),'image',tuple(a.shape),'imagen RGB' if a.ndim==3 else 'imagen gris')
 
 
 def demo_text():
@@ -44,8 +48,14 @@ def demo_text():
 
 
 def demo_image(size=64):
+    """Carta RGB sintética: gradientes, zonas uniformes y bordes, sin recursos externos."""
+    if type(size) is not int or not 1<=size<=295:
+        raise ValueError('Tamaño de ejemplo fuera de [1,295]')
     y,x = np.indices((size,size))
-    a = ((x*4 + y*2) % 256).astype(np.uint8)
-    a[(x-size*.5)**2+(y-size*.5)**2 < (size*.22)**2] = 220
-    a[:size//4,:size//2] = 30
+    scale = max(1,size-1)
+    a = np.stack((255*x/scale,255*y/scale,255*(1-x/scale)),axis=-1).astype(np.uint8)
+    a[(x-size*.55)**2+(y-size*.55)**2 < (size*.23)**2] = (245,190,35)
+    a[:size//4,:size//2] = (20,85,180)
+    a[3*size//4:,:] = np.where(((x[3*size//4:]//max(1,size//8))%2)[...,None],
+                               (235,55,80),(35,180,120))
     return image_source(a)

@@ -44,9 +44,15 @@ def received_text(result):
 
 
 def received_image(result):
-    pixels = np.frombuffer(result.reconstructed,dtype=np.uint8).copy()
-    pixels[~result.valid_bytes] = 128
-    return pixels.reshape(result.source.shape)
+    pixels = np.frombuffer(result.reconstructed,dtype=np.uint8).copy().reshape(result.source.shape)
+    pixels[~delivered_pixels(result)] = 128
+    return pixels
+
+
+def delivered_pixels(result):
+    """Un píxel RGB se entrega sólo si sus tres componentes están disponibles."""
+    mask = result.valid_bytes.reshape(result.source.shape)
+    return mask.all(axis=-1) if mask.ndim==3 else mask
 
 
 def figures(result):
@@ -95,10 +101,12 @@ def figures(result):
     if result.source.kind=='image':
         original = np.frombuffer(result.source.data,dtype=np.uint8).reshape(result.source.shape)
         restored = received_image(result)
-        delta = abs(original.astype(float)-restored)
+        delta = abs(original.astype(float)-restored.astype(float))
+        if delta.ndim==3:
+            delta = delta.mean(axis=-1)
         fig,axes = plt.subplots(1,3,figsize=(10,3.7),layout='constrained')
         for ax,a,title in zip(axes,(original,restored,delta),('Original','Recibida (gris: bloque perdido)','Diferencia visual')):
-            ax.imshow(a,cmap='gray',vmin=0,vmax=255)
+            ax.imshow(a if a.ndim==2 else a.astype(np.uint8),cmap='gray',vmin=0,vmax=255)
             ax.set_title(title,fontsize=9)
             ax.axis('off')
         output['imagen'] = fig
@@ -109,7 +117,9 @@ def code_provenance(root, destination):
     package = root/'tdi'
     files = list(package.rglob('*.py'))
     files += [root/name for name in ('app_proyecto_final.py','experiments/proyecto_final.py',
-                                    'experiments/comparar_entrega.py','experiments/evaluar_diseno.py') if (root/name).exists()]
+                                    'experiments/comparar_entrega.py','experiments/evaluar_diseno.py',
+                                    'experiments/generar_manual.py','docs/manual_proyecto_final.html',
+                                    'PROYECTO_FINAL.md') if (root/name).exists()]
     hashes = {}
     for path in files:
         relative = path.relative_to(root)
@@ -167,7 +177,7 @@ def save_experiment(result, base, label='experimento'):
         original = np.frombuffer(result.source.data,dtype=np.uint8).reshape(result.source.shape)
         Image.fromarray(original).save(staging/'original.png')
         Image.fromarray(received_image(result)).save(staging/'recibida.png')
-        mask = (~result.valid_bytes.reshape(result.source.shape)*255).astype(np.uint8)
+        mask = (~delivered_pixels(result)*255).astype(np.uint8)
         Image.fromarray(mask).save(staging/'bloques_perdidos.png')
     for title,fig in figures(result).items():
         fig.savefig(staging/f'{title}.png',dpi=180)

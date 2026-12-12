@@ -1,0 +1,35 @@
+{
+  "scope": "Ayudas junto a los campos, manual HTML y fuentes RGB con soporte gris anterior",
+  "pytest_passed": 236,
+  "pytest_seconds_observed": 40.71,
+  "new_checks": [
+    "Orden de bytes RGB y reconstrucción exacta sin ruido",
+    "Exportación PNG RGB, máscara por píxel y carga de fuente/configuración",
+    "Borrado de un componente marca el píxel RGB entero en gris",
+    "MSE RGB condicionado a píxeles con tres componentes entregados",
+    "Carga de imagen gris con configuración de esquema 1",
+    "Validación de dimensiones de imagen y límites del ejemplo",
+    "Todas las opciones LinkConfig tienen explicación de campo",
+    "AppTest: todos los controles de entrada tienen help y se abre el manual HTML"
+  ],
+  "browser_checks": [
+    "Iconos ? visibles y explicación emergente al activarlos",
+    "Transmisión real de 12288 bytes RGB y vista de origen/destino en color",
+    "Receptor completo sin scroll de página en viewport 1366 x 768",
+    "Manual HTML embebido y descarga disponibles en Guía"
+  ],
+  "teaching_material": {
+    "student_project_relative_to_workspace": "material_revisado_practicas/TDI_Proyecto_final_2026-2027",
+    "teacher_project_relative_to_workspace": "material_revisado_practicas/TDI_Proyecto_final_solucion_docente_2026-2027",
+    "template": "tdi-practicas.sty de Práctica 4, sin modificar",
+    "questions": 18,
+    "experimental_blocks": 4,
+    "student_pdf_pages": 7,
+    "teacher_pdf_pages": 16,
+    "latex_compiler": "MiKTeX pdflatex, dos pasadas sin errores ni cajas desbordadas",
+    "reference_simulations": 326,
+    "exploration_seeds": [101,102,103],
+    "validation_seeds": [901,902,903,904,905],
+    "note": "Los materiales docentes se conservan fuera del repositorio del alumnado. Medidas reproducibles, no garantías de rendimiento."
+  }
+}

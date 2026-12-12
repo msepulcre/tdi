@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from PIL import Image
 import streamlit as st
+import streamlit.components.v1 as components
 from tdi.final_project.config import LinkConfig
 from tdi.final_project.sources import demo_text,demo_image,text_source,image_source
 from tdi.final_project.simulation import simulate
@@ -15,6 +16,7 @@ from tdi.final_project.reporting import (save_experiment,load_experiment,list_ex
                                          figures,received_text,received_image)
 from tdi.final_project.evaluation import evaluate_design,DesignGoals
 from tdi.final_project.presets import presets
+from tdi.final_project.help_text import FIELD_HELP,UI_HELP
 
 ROOT = Path(__file__).resolve().parent
 RESULTS = Path(os.environ.get('TDI_RESULTS_DIR',ROOT/'resultados/proyecto_final'))
@@ -28,6 +30,12 @@ h2 {font-size:1.55rem!important; padding:.1rem 0 .25rem!important;}
 h3 {font-size:1.05rem!important; padding:.15rem 0!important;}
 [data-testid="stCaptionContainer"] {margin-bottom:0!important;}
 [data-testid="stCaptionContainer"] p {font-size:.77rem; margin-bottom:.2rem;}
+[data-testid="stTooltipIcon"] {position:relative;}
+[data-testid="stTooltipIcon"] svg {opacity:0;}
+[data-testid="stTooltipIcon"]::before {content:"?"; display:inline-flex; align-items:center;
+ justify-content:center; width:15px; height:15px; border:1px solid currentColor;
+ border-radius:50%; font:700 11px/1 sans-serif; position:absolute; inset:0;
+ pointer-events:none;}
 @media (max-width:1450px) {
  [data-testid="stMainBlockContainer"] {padding:3.7rem 1rem .5rem;}
  [data-testid="stWidgetLabel"] p {font-size:.8rem;}
@@ -72,7 +80,7 @@ def load_selected():
 title,preset,apply = st.columns([2.5,2,1])
 title.markdown('## Laboratorio TDI · enlace completo')
 with preset:
-    st.selectbox('Punto de partida',list(presets()),key='preset_choice',label_visibility='collapsed')
+    st.selectbox('Punto de partida',list(presets()),key='preset_choice',help=UI_HELP['preset'])
 with apply:
     st.button('Aplicar punto de partida',on_click=apply_preset,width='stretch')
 status = st.container()
@@ -94,12 +102,12 @@ def select(label,field,options):
     if field=='channel_estimator':
         names['ls'] = 'Mínimos cuadrados (LS)'
     return st.selectbox(label,options,index=options.index(defaults[field]),
-                        format_func=lambda value:names.get(value,value),key='cfg_'+field)
+                        format_func=lambda value:names.get(value,value),key='cfg_'+field,help=FIELD_HELP[field])
 
 
 def integer(label,field,minimum,maximum):
     return int(st.number_input(label,min_value=minimum,max_value=maximum,
-                               value=defaults[field],step=1,key='cfg_'+field))
+                               value=defaults[field],step=1,key='cfg_'+field,help=FIELD_HELP[field]))
 
 
 setup,destination,diagnostics,history,evaluation,help_tab = st.tabs(
@@ -115,12 +123,12 @@ with setup:
                 choices = ['Texto','Imagen de ejemplo','Cargar imagen']
                 if 'loaded_source' in st.session_state:
                     choices.insert(0,'Fuente del experimento cargado')
-                source_choice = st.selectbox('Fuente de información',choices,key='src_kind')
-                text = st.text_area('Texto a transmitir',demo_text().data.decode('utf-8'),height=145,key='src_text')
+                source_choice = st.selectbox('Fuente de información',choices,key='src_kind',help=UI_HELP['source'])
+                text = st.text_area('Texto a transmitir',demo_text().data.decode('utf-8'),height=145,key='src_text',help=UI_HELP['text'])
             with right:
-                uploaded = st.file_uploader('Imagen: PNG, JPEG o BMP',type=['png','jpg','jpeg','bmp'],key='src_image')
-                st.caption('Se transmiten píxeles grises, no el contenedor. Los bloques perdidos se marcan en gris; '
-                           'en texto se representan con ?. El ejemplo de imagen tiene 64 × 64 píxeles.')
+                uploaded = st.file_uploader('Imagen: PNG, JPEG o BMP',type=['png','jpg','jpeg','bmp'],key='src_image',help=UI_HELP['upload'])
+                st.caption('Se transmiten píxeles RGB, no el contenedor. Los píxeles con datos perdidos se marcan en gris; '
+                           'en texto se representan con ?. El ejemplo en color tiene 64 × 64 píxeles (12288 bytes).')
         with tx_tab:
             a,b,c = st.columns(3)
             with a:
@@ -134,7 +142,7 @@ with setup:
             with c:
                 cfg['modulation'] = select('Modulación','modulation',['BPSK','QPSK','16-QAM'])
                 cfg['decoder_decision'] = select('Decisión de Viterbi','decoder_decision',['hard','soft'])
-                generators = st.text_input('Generadores G1,G2',','.join(defaults['generators']),key='cfg_generators')
+                generators = st.text_input('Generadores G1,G2',','.join(defaults['generators']),key='cfg_generators',help=FIELD_HELP['generators'])
                 cfg['decision_depth'] = integer('Profundidad Viterbi','decision_depth',1,128)
             st.caption('Decisión blanda sólo con convolucional. El entrelazado no añade bits. SECDED corrige '
                        'un error y detecta dos por palabra. La compresión incluye el coste de sus metadatos.')
@@ -143,17 +151,17 @@ with setup:
             with a:
                 cfg['channel'] = select('Escenario','channel',['known_flat','known_multipath','profile_epa','profile_eva',
                     'profile_eva_mobile','hidden_fixed','hidden_slow','hidden_switch','hidden_profile'])
-                cfg['esn0_db'] = st.slider('Es/N0 (dB)',-20.,80.,float(defaults['esn0_db']),.5,key='cfg_esn0_db')
-                cfg['noise_enabled'] = st.checkbox('Añadir ruido',value=defaults['noise_enabled'],key='cfg_noise_enabled')
+                cfg['esn0_db'] = st.slider('Es/N0 (dB)',-20.,80.,float(defaults['esn0_db']),.5,key='cfg_esn0_db',help=FIELD_HELP['esn0_db'])
+                cfg['noise_enabled'] = st.checkbox('Añadir ruido',value=defaults['noise_enabled'],key='cfg_noise_enabled',help=FIELD_HELP['noise_enabled'])
             with b:
-                taps = st.text_input('Taps propios [[I,Q],…]',json.dumps(defaults['taps']),key='cfg_taps')
-                offset = st.text_input('Offset [I,Q]',json.dumps(defaults['offset']),key='cfg_offset')
+                taps = st.text_input('Taps propios [[I,Q],…]',json.dumps(defaults['taps']),key='cfg_taps',help=FIELD_HELP['taps'])
+                offset = st.text_input('Offset [I,Q]',json.dumps(defaults['offset']),key='cfg_offset',help=FIELD_HELP['offset'])
                 cfg['seed'] = integer('Semilla del experimento','seed',0,2**32-1)
             with c:
                 cfg['symbol_period_ns'] = st.number_input('Periodo de símbolo en perfiles (ns)',200.,2000.,
-                    float(defaults['symbol_period_ns']),step=50.,key='cfg_symbol_period_ns')
+                    float(defaults['symbol_period_ns']),step=50.,key='cfg_symbol_period_ns',help=FIELD_HELP['symbol_period_ns'])
                 cfg['doppler_hz'] = st.number_input('Doppler máximo aproximado (Hz)',0.,1000.,
-                    float(defaults['doppler_hz']),step=5.,key='cfg_doppler_hz')
+                    float(defaults['doppler_hz']),step=5.,key='cfg_doppler_hz',help=FIELD_HELP['doppler_hz'])
                 st.caption('EPA/EVA usan tablas publicadas y retardos redondeados. No son un simulador LTE/V2X completo. '
                            'Los escenarios ocultos ignoran los taps propios.')
         with rx_tab:
@@ -169,9 +177,9 @@ with setup:
             with c:
                 cfg['channel_estimator'] = select('Estimador de canal','channel_estimator',['ls','ridge'])
                 cfg['estimation_regularization'] = st.number_input('Regularización del canal',0.,10000.,
-                    float(defaults['estimation_regularization']),step=.1,key='cfg_estimation_regularization')
+                    float(defaults['estimation_regularization']),step=.1,key='cfg_estimation_regularization',help=FIELD_HELP['estimation_regularization'])
                 cfg['step'] = st.number_input('Paso LMS / factor NLMS',.00001,1.99,float(defaults['step']),
-                                               format='%.5f',key='cfg_step')
+                                               format='%.5f',key='cfg_step',help=FIELD_HELP['step'])
                 cfg['calibration_symbols'] = integer('Pilotos reservados para LLR','calibration_symbols',8,512)
                 st.caption('LS regularizado penaliza taps, no el offset. LLR reserva pilotos para calibrar ganancia y ruido; '
                            'los datos no proporcionan etiquetas.')
@@ -218,11 +226,11 @@ with status:
     else:
         m = result.metrics
         cols = st.columns(5)
-        cols[0].metric('BER tras FEC',f"{m['ber_after_fec']:.3g}")
-        cols[1].metric('Paquetes incorrectos',f"{100*m['packet_error_rate']:.1f} %")
-        cols[2].metric('Bits útiles / uso',f"{m['goodput_exact_blocks_bits_per_use']:.3f}")
-        cols[3].metric('Retransmisiones',m.get('retransmissions',0))
-        cols[4].metric('Reconstrucción exacta','Sí' if m['exact_reconstruction'] else 'No')
+        cols[0].metric('BER tras FEC',f"{m['ber_after_fec']:.3g}",help=UI_HELP['ber'])
+        cols[1].metric('Paquetes incorrectos',f"{100*m['packet_error_rate']:.1f} %",help=UI_HELP['per'])
+        cols[2].metric('Bits útiles / uso',f"{m['goodput_exact_blocks_bits_per_use']:.3f}",help=UI_HELP['goodput'])
+        cols[3].metric('Retransmisiones',m.get('retransmissions',0),help=UI_HELP['retries'])
+        cols[4].metric('Reconstrucción exacta','Sí' if m['exact_reconstruction'] else 'No',help=UI_HELP['exact'])
         st.caption('Resultado de la última transmisión: cambiar controles prepara el siguiente ensayo y conserva estos resultados.')
 
 with destination:
@@ -231,8 +239,8 @@ with destination:
     else:
         left,right = st.columns(2)
         if result.source.kind=='text':
-            left.text_area('Original',result.source.data.decode('utf-8',errors='replace'),height=210,disabled=True)
-            right.text_area('Recibido (? = bloque perdido o rechazado)',received_text(result),height=210,disabled=True)
+            left.text_area('Original',result.source.data.decode('utf-8',errors='replace'),height=210,disabled=True,help=UI_HELP['text'])
+            right.text_area('Recibido (? = bloque perdido o rechazado)',received_text(result),height=210,disabled=True,help=UI_HELP['text'])
         elif result.source.kind=='image':
             left.image(np.frombuffer(result.source.data,dtype=np.uint8).reshape(result.source.shape),caption='Original',width=280)
             right.image(received_image(result),caption='Recibida: gris en bloques no entregados',width=280)
@@ -249,7 +257,7 @@ with diagnostics:
                    'Canal estimado':'channel'}
         if result.source.kind=='image':
             choices['Imagen y diferencia'] = 'imagen'
-        view = st.selectbox('Vista de diagnóstico',list(choices))
+        view = st.selectbox('Vista de diagnóstico',list(choices),help=UI_HELP['diagnostic'])
         chart,details = st.columns([3,1])
         if choices[view]=='channel':
             last = result.chunks[-1]
@@ -265,9 +273,9 @@ with diagnostics:
                 if name==choices[view]:
                     chart.pyplot(fig,width=820)
                 plt.close(fig)
-        details.metric('Usos totales',result.metrics['channel_uses'])
-        details.metric('Latencia media / paquete',f"{result.metrics.get('mean_packet_latency_symbols',0):.0f} símbolos")
-        details.metric('Fallos de CRC',result.metrics.get('crc_failed_attempts',result.metrics['crc_failed_packets']))
+        details.metric('Usos totales',result.metrics['channel_uses'],help=UI_HELP['uses'])
+        details.metric('Latencia media / paquete',f"{result.metrics.get('mean_packet_latency_symbols',0):.0f} símbolos",help=UI_HELP['latency'])
+        details.metric('Fallos de CRC',result.metrics.get('crc_failed_attempts',result.metrics['crc_failed_packets']),help=UI_HELP['crc'])
         details.caption('MSE de entrenamiento; en LLR la ganancia y el ruido se estiman con pilotos reservados. '
                         'Los parámetros del canal oculto no se revelan.')
 
@@ -277,9 +285,9 @@ with history:
         st.session_state['saved_choice'] = saved[0]
     left,right = st.columns([1,2])
     with left:
-        st.selectbox('Selecciona un experimento',saved,format_func=lambda p:p.name,key='saved_choice',disabled=not saved)
+        st.selectbox('Selecciona un experimento',saved,format_func=lambda p:p.name,key='saved_choice',disabled=not saved,help=UI_HELP['saved'])
         st.button('Cargar fuente y configuración',on_click=load_selected,disabled=not saved)
-        label = st.text_input('Nombre del ensayo','experimento')
+        label = st.text_input('Nombre del ensayo','experimento',help=UI_HELP['label'])
         if st.button('Guardar experimento con CSV y gráficas',disabled=result is None):
             try:
                 st.session_state['saved_path'] = save_experiment(result,RESULTS,label)
@@ -298,7 +306,7 @@ with history:
             st.download_button('Descargar ensayo completo (ZIP)',archive.getvalue(),file_name=path.name+'.zip')
             st.caption(f'Guardado: {path.name}')
     with right:
-        compared = st.multiselect('Comparar experimentos',saved,format_func=lambda p:p.name)
+        compared = st.multiselect('Comparar experimentos',saved,format_func=lambda p:p.name,help=UI_HELP['compare'])
         rows = []
         for folder in compared:
             metrics = json.loads((folder/'metricas.json').read_text(encoding='utf-8'))
@@ -316,10 +324,10 @@ with history:
 
 with evaluation:
     a,b,c,d = st.columns(4)
-    trials = a.number_input('Semillas independientes',3,20,3)
-    error_max = b.number_input('Error de paquete máximo (media)',0.,1.,.1,step=.01)
-    goodput_min = c.number_input('Bits útiles/uso mínimos (media)',0.,1e6,.1,step=.05)
-    latency_max = d.number_input('Latencia máxima (media, símbolos)',1.,1e8,10000.,step=100.)
+    trials = a.number_input('Semillas independientes',3,20,3,help=UI_HELP['trials'])
+    error_max = b.number_input('Error de paquete máximo (media)',0.,1.,.1,step=.01,help=UI_HELP['error_goal'])
+    goodput_min = c.number_input('Bits útiles/uso mínimos (media)',0.,1e6,.1,step=.05,help=UI_HELP['goodput_goal'])
+    latency_max = d.number_input('Latencia máxima (media, símbolos)',1.,1e8,10000.,step=100.,help=UI_HELP['latency_goal'])
     if st.button('Evaluar configuración ejecutada',disabled=result is None):
         try:
             progress = st.progress(0)
@@ -346,17 +354,23 @@ with evaluation:
                    'Cero errores en una muestra no demuestra una probabilidad de error nula.')
 
 with help_tab:
+    manual = st.checkbox('Consultar el manual HTML completo',help=UI_HELP['manual'])
+    if manual:
+        components.html((ROOT/'docs/manual_proyecto_final.html').read_text(encoding='utf-8'),height=370,scrolling=True)
+    else:
+        st.caption('Cada campo tiene un signo ? con explicación local. Para más detalle, consulta o descarga el manual HTML.')
     a,b = st.columns(2)
-    a.markdown('''### Flujo de trabajo
+    if not manual:
+        a.markdown('''### Flujo de trabajo
 1. Configura fuente, transmisor, canal, receptor y entrega.
 2. Pulsa **Transmitir** y comprueba el destino.
 3. Usa **Diagnóstico** para explicar lo observado.
 4. Guarda el ensayo y compara alternativas en **Ensayos**.
 5. Comprueba los objetivos con varias semillas en **Evaluar**.''')
-    b.markdown('''### Para interpretar los resultados
+        b.markdown('''### Para interpretar los resultados
 - El coste incluye pilotos, guardas, redundancia y retorno.
 - Los bloques grises o ? son información no entregada.
 - Los perfiles publicados usan una adaptación documentada.
 - El retorno es ideal y la sincronización se supone conocida.
 - La evaluación es empírica; el receptor no consulta el original.''')
-    st.download_button('Descargar guía del proyecto',(ROOT/'PROYECTO_FINAL.md').read_bytes(),file_name='PROYECTO_FINAL.md')
+    st.download_button('Descargar manual HTML',(ROOT/'docs/manual_proyecto_final.html').read_bytes(),file_name='manual_proyecto_final.html',mime='text/html')

@@ -32,7 +32,7 @@ bloque rechazado por CRC. Un bloque gris o ? no es un dato reparado.
 
 ## Misión 2: elegir compresión y protección
 
-Comparar sin compresión, Huffman, aritmética y LZ77 para texto y píxeles grises.
+Comparar sin compresión, Huffman, aritmética y LZ77 para texto y píxeles RGB.
 Usar al menos dos tamaños de bloque. Contar modelos y cabeceras, no sólo la
 palabra comprimida. Investigar cómo un error residual afecta a la reconstrucción.
 
