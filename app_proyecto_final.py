@@ -2,18 +2,17 @@
 import csv
 from datetime import datetime
 from html import escape
-from io import BytesIO, StringIO
+from io import StringIO
 import json
 import os
 from pathlib import Path
-import zipfile
 import numpy as np
 from PIL import Image
 import streamlit as st
 from tdi.final_project.config import LinkConfig
 from tdi.final_project.sources import demo_text,demo_image,text_source,image_source
 from tdi.final_project.simulation import simulate
-from tdi.final_project.reporting import (save_experiment,load_experiment,list_experiments,
+from tdi.final_project.reporting import (export_results_zip,save_experiment,load_experiment,list_experiments,
                                          trash_experiment)
 from tdi.final_project.evaluation import simulate_series
 from tdi.final_project.diagnostic_plots import save_run_plots,save_series_plots
@@ -608,20 +607,6 @@ def undo_delete():
         st.session_state['notice'] = ('success','Simulaciones restauradas.')
 
 
-@st.fragment
-def download_simulation(folder):
-    if st.button('Preparar ZIP'):
-        try:
-            archive = BytesIO()
-            with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as zipped:
-                for file in folder.rglob('*'):
-                    if file.is_file() and not file.is_symlink() and file.resolve().is_relative_to(folder):
-                        zipped.write(file,file.relative_to(folder))
-            st.download_button('Descargar ZIP',archive.getvalue(),file_name=folder.name+'.zip')
-        except OSError as error:
-            st.error(str(error))
-
-
 if results_tab.open or history.open:
     saved = list_experiments(RESULTS)
     names = {path:simulation_label(path) for path in saved}
@@ -658,15 +643,17 @@ if history.open:
             table = st.dataframe(records,hide_index=True,selection_mode=['multi-row','single-cell'],
                                  on_select=lambda:open_clicked_row(table_key,saved),key=table_key,height=380)
             marked = [saved[i] for i in table.selection.rows if i<len(saved)]
-            view,load,remove = st.columns(3)
+            view,load,export,remove = st.columns(4)
             single = marked[0] if len(marked)==1 else None
             view.button('Ver resultados',on_click=open_results,args=(single,),disabled=single is None)
             load.button('Cargar fuente y configuración',on_click=load_selected,args=(single,),
                         disabled=single is None)
+            export.download_button('Descargar ZIP',lambda:export_results_zip(marked),
+                                   file_name=f'{single.name}.zip' if single else 'simulaciones.zip',
+                                   mime='application/zip',disabled=not marked,on_click='ignore',
+                                   help='Exporta las gráficas y el JSON de cada simulación marcada.')
             remove.button('Eliminar seleccionadas',on_click=remove_simulations,args=(marked,),
                           disabled=not marked)
-            if single:
-                download_simulation(single)
         if 'last_removed' in st.session_state:
             st.button('Deshacer eliminación',on_click=undo_delete)
 

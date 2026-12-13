@@ -1,7 +1,9 @@
 """Objetivos empíricos y preservación de la configuración entre semillas."""
 from types import SimpleNamespace
+from io import BytesIO
 import json
 from pathlib import Path
+from zipfile import ZipFile
 import pytest
 from tdi.final_project.config import LinkConfig
 from tdi.final_project.sources import text_source
@@ -75,7 +77,7 @@ def test_gui_dependencies_and_reset(tmp_path,monkeypatch):
 
 def test_gui_saves_named_simulations_and_opens_results(tmp_path,monkeypatch):
     from streamlit.testing.v1 import AppTest
-    from tdi.final_project.reporting import list_experiments
+    from tdi.final_project.reporting import export_results_zip,list_experiments
     base = tmp_path/'ensayos'
     monkeypatch.setenv('TDI_RESULTS_DIR',str(base))
     app = Path(__file__).resolve().parents[1]/'app_proyecto_final.py'
@@ -116,6 +118,18 @@ def test_gui_saves_named_simulations_and_opens_results(tmp_path,monkeypatch):
     for stem in ('ber_semillas','per_semillas','coste_semillas'):
         assert (saved/f'{stem}.png').read_bytes().startswith(b'\x89PNG')
         assert (saved/f'{stem}.pdf').read_bytes().startswith(b'%PDF')
+    (first/'imagen_ajena.png').write_bytes(b'archivo ajeno')
+    with ZipFile(BytesIO(export_results_zip([first,saved]))) as archive:
+        names = {Path(name) for name in archive.namelist()}
+        assert {name.parts[0] for name in names}=={first.name,saved.name}
+        assert {name for name in names if name.suffix=='.json'}=={
+            Path(folder.name)/'configuracion.json' for folder in (first,saved)
+        }
+        assert {name.suffix for name in names}=={'.json','.png','.pdf'}
+        assert not any('codigo' in name.parts or name.name=='imagen_ajena.png' for name in names)
+        assert Path(first.name)/'constelacion.png' in names
+        assert Path(saved.name)/'ber_semillas.png' in names
+        assert Path(saved.name)/second.relative_to(saved)/'constelacion.png' in names
     (second/'amplitud.png').unlink()
     at.selectbox(key=f'seed_{saved.name}').select(102).run()
     assert not at.exception

@@ -257,13 +257,15 @@ métricas del conjunto. La vista individual incluye la reconstrucción, la
 constelación, la distribución de amplitud, el aprendizaje y la entrega. El signo
 **?** junto a cada gráfica explica cómo interpretarla.
 Las gráficas del panel son los PNG guardados en la carpeta de la simulación.
-El ZIP incluye esos PNG y sus versiones PDF. Al consultar una simulación
-anterior, el panel completa las figuras que faltan a partir de sus datos guardados.
+Al consultar una simulación anterior, el panel completa las figuras que faltan
+a partir de sus datos guardados.
 
 En **Simulaciones realizadas**, pulsa un nombre para abrir sus resultados.
-Usa las casillas para cargar ajustes, descargar un ZIP o eliminar
-simulaciones. **Guía** muestra el manual completo y cada campo tiene una
-ayuda **?**.
+Marca una o varias filas y pulsa **Descargar ZIP** para guardar sus gráficas y
+configuraciones en otra ubicación. El ZIP contiene una carpeta por simulación,
+con `configuracion.json` y los PNG y PDF guardados. Las gráficas por semilla
+conservan sus subcarpetas. **Guía** muestra el manual completo y cada campo tiene
+una ayuda **?**.
 
 ## Métricas de evaluación
 
@@ -473,9 +475,10 @@ Cada guardado crea una carpeta nueva bajo `resultados/proyecto_final/`:
 | `experimento.json` | Estado completo, fecha, etiqueta y supuestos |
 
 Las carpetas `.pendiente_*` identifican guardados interrumpidos y no aparecen
-en el historial. No se sobrescriben ensayos. La descarga ZIP contiene lo mismo
-que la carpeta local. La variable `TDI_RESULTS_DIR` permite cambiar el directorio
-del historial antes de arrancar la app.
+en el historial. La carpeta local conserva todos los archivos de la simulación.
+El ZIP del panel es una exportación opcional de figuras y configuración.
+`TDI_RESULTS_DIR` permite cambiar el directorio del historial antes de arrancar
+la aplicación.
 
 Desde **Simulaciones realizadas** se puede cargar la fuente y la configuración
 para volver a simular.
@@ -522,9 +525,9 @@ latencia. La BER conjunta divide los errores acumulados entre todos los bits
 comparados. La media por semilla asigna el mismo peso a cada repetición.
 Contrastad las medidas con los objetivos de vuestro caso.
 
-Cada clic en **Simular** guarda una simulación con el nombre indicado. En una
-serie, el ZIP incluye el resumen y las salidas de cada semilla. Las carpetas de
-versiones anteriores pueden aparecer como «Repetición de una serie anterior».
+Cada clic en **Simular** guarda una simulación con el nombre indicado. Las
+carpetas de versiones anteriores pueden aparecer como «Repetición de una serie
+anterior».
 En **Simulaciones realizadas**, **Eliminar seleccionadas** mueve las filas
 marcadas a la carpeta `.papelera` dentro del directorio de resultados.
 **Deshacer eliminación** restaura el último conjunto eliminado.

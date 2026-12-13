@@ -3,6 +3,7 @@ import csv
 from datetime import datetime
 import hashlib
 from importlib.metadata import version,PackageNotFoundError
+from io import BytesIO
 import json
 from pathlib import Path
 import platform
@@ -11,6 +12,7 @@ import subprocess
 import tempfile
 from uuid import uuid4
 from zoneinfo import ZoneInfo
+from zipfile import ZIP_DEFLATED,ZipFile
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
@@ -19,8 +21,8 @@ from PIL import Image
 from .config import LinkConfig
 from .sources import Source
 from .modulation import constellation
-from .diagnostic_plots import save_run_plots,save_series_plots
-from .result_views import aggregate_metrics,run_metrics
+from .diagnostic_plots import RUN_PLOTS,SERIES_PLOTS,save_run_plots,save_series_plots
+from .result_views import aggregate_metrics,run_metrics,saved_runs
 
 
 def write_json(path,value):
@@ -235,6 +237,31 @@ def load_experiment(folder):
         raise ValueError('La fuente guardada no coincide con su huella')
     source = Source(data,meta['kind'],tuple(meta['shape']),meta['name'])
     return source,LinkConfig.from_dict(envelope['config'])
+
+
+def export_results_zip(folders):
+    """Exporta la configuración inicial y las figuras de cada simulación seleccionada."""
+    run_plots = ('constelacion','errores','entrega','imagen','original','recibida','bloques_perdidos',
+                 *RUN_PLOTS)
+    archive = BytesIO()
+    with ZipFile(archive,'w',ZIP_DEFLATED) as zipped:
+        for folder in folders:
+            folder = folder.resolve()
+            config = folder/'configuracion.json'
+            if config.is_symlink():
+                raise ValueError(f'La configuración debe estar dentro de {folder.name}.')
+            seed = json.loads(config.read_text(encoding='utf-8'))['config']['seed']
+            runs = saved_runs(folder,seed)
+            zipped.write(config,f'{folder.name}/configuracion.json')
+            for run_folder in runs.values():
+                plot_names = (*run_plots,*SERIES_PLOTS) if run_folder==folder else run_plots
+                relative = Path(folder.name)/run_folder.relative_to(folder)
+                for stem in plot_names:
+                    for extension in ('png','pdf'):
+                        file = run_folder/f'{stem}.{extension}'
+                        if file.is_file() and not file.is_symlink() and file.resolve().is_relative_to(folder):
+                            zipped.write(file,(relative/file.name).as_posix())
+    return archive.getvalue()
 
 
 def list_experiments(base):

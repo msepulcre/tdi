@@ -99,5 +99,7 @@ El informe técnico presenta los requisitos, configuraciones, estudios, resultad
 decisiones y validación de cada caso, además de una comparación entre los tres.
 Se entregan el PDF, el enlace al repositorio, los ensayos completos de las
 configuraciones principales y un resumen del resto de simulaciones. Los
-resultados están excluidos de Git por defecto; se conservan los ZIP y CSV.
+resultados están excluidos de Git por defecto. Conservad las carpetas locales y
+los CSV que respaldan el informe. El ZIP del panel es opcional y contiene las
+gráficas y el JSON de las simulaciones marcadas.
 Todos los integrantes deben poder reproducirlos y preparar su presentación oral.
