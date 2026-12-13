@@ -210,7 +210,7 @@ def test_invalid_reliability_parameters(key,value):
         replace(LinkConfig(),**{key:value}).validate()
 
 
-def test_gui_reliable_delivery_controls_save_and_reload(tmp_path,monkeypatch):
+def test_gui_reliable_delivery_controls_save_results(tmp_path,monkeypatch):
     from streamlit.testing.v1 import AppTest
     monkeypatch.setenv('TDI_RESULTS_DIR',str(tmp_path/'ensayos'))
     app = Path(__file__).resolve().parents[1]/'app_proyecto_final.py'
@@ -221,20 +221,17 @@ def test_gui_reliable_delivery_controls_save_and_reload(tmp_path,monkeypatch):
     at.number_input(key='cfg_feedback_symbols').set_value(24)
     at.number_input(key='cfg_turnaround_symbols').set_value(40)
     at.checkbox(key='cfg_noise_enabled').uncheck()
-    next(b for b in at.button if b.label=='Simular una vez').click().run()
+    at.text_input(key='simulation_name').set_value('Entrega con retransmisiones')
+    at.button(key='run').click().run()
     assert not at.exception
-    result = at.session_state['result']
-    assert result.config.delivery_mode=='reliable'
-    assert result.config.max_retransmissions==3
-    assert result.metrics['ack_messages']==result.metrics['packets']
-    assert result.metrics['feedback_channel_uses']==24*result.metrics['packets']
+    assert not at.error
+    path = at.session_state['result_folder']
+    _,config = load_experiment(path)
+    assert config.delivery_mode=='reliable'
+    assert config.max_retransmissions==3
+    assert config.feedback_symbols==24
+    metrics = json.loads((path/'metricas.json').read_text(encoding='utf-8'))
+    assert metrics['ack_messages']==metrics['packets']
+    assert metrics['feedback_channel_uses']==24*metrics['packets']
     assert any(m.label=='Retransmisiones' for m in at.metric)
-    next(w for w in at.text_input if w.label=='Nombre del ensayo').set_value('Ensayo de prueba')
-    next(b for b in at.button if b.label=='Guardar última simulación').click().run()
-    assert not at.exception
-    path = at.session_state['saved_choice']
     assert (path/'intentos.csv').exists()
-    next(b for b in at.button if b.label=='Cargar fuente y configuración').click().run()
-    assert not at.exception
-    assert at.selectbox(key='cfg_delivery_mode').value=='reliable'
-    assert at.number_input(key='cfg_feedback_symbols').value==24

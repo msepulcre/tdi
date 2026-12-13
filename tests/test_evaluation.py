@@ -69,10 +69,10 @@ def test_gui_dependencies_and_reset(tmp_path,monkeypatch):
     assert not at.exception
     assert at.selectbox(key='cfg_compression').value=='none'
     assert at.number_input(key='cfg_lz_window').value==LinkConfig().lz_window
-    assert at.number_input(key='trials').value==3
+    assert at.number_input(key='trials').value==1
 
 
-def test_gui_runs_current_config_and_only_saves_on_request(tmp_path,monkeypatch):
+def test_gui_saves_named_simulations_and_opens_results(tmp_path,monkeypatch):
     from streamlit.testing.v1 import AppTest
     from tdi.final_project.reporting import list_experiments
     base = tmp_path/'ensayos'
@@ -81,27 +81,31 @@ def test_gui_runs_current_config_and_only_saves_on_request(tmp_path,monkeypatch)
     at = AppTest.from_file(str(app),default_timeout=45).run()
     at.text_area(key='src_text').set_value('Prueba breve')
     at.number_input(key='cfg_seed').set_value(101)
-    at.button(key='run_once').click().run()
+    at.text_input(key='simulation_name').set_value('Primera simulación')
+    at.button(key='run').click().run()
     assert not at.exception
-    assert at.session_state['series'] is None
-    assert at.session_state['result'].config.seed==101
-    at.selectbox(key='cfg_modulation').select('BPSK')
-    at.button(key='run_series').click().run()
-    assert not at.exception
-    report, rows, results = at.session_state['series']
-    assert [row['seed'] for row in rows]==[101,102,103]
-    assert all(run.config.modulation=='BPSK' for run in results)
-    assert not base.exists()
+    first, = list_experiments(base)
+    assert at.session_state['section']=='Resultados'
+    assert at.session_state['result_folder']==first
+    assert not (first/'evaluacion.json').exists()
+    assert json.loads((first/'configuracion.json').read_text(encoding='utf-8'))['config']['seed']==101
 
-    next(w for w in at.text_input if w.label=='Nombre del ensayo').set_value('Prueba de tres semillas')
-    next(b for b in at.button if b.label=='Guardar última simulación').click().run()
+    at.session_state['section']='Configuración del sistema'
+    at.run()
+    at.selectbox(key='cfg_modulation').select('BPSK')
+    at.number_input(key='trials').set_value(2)
+    at.text_input(key='simulation_name').set_value('Serie de dos semillas')
+    at.button(key='run').click().run()
     assert not at.exception
-    saved, = list_experiments(base)
-    assert json.loads((saved/'evaluacion.json').read_text(encoding='utf-8'))['trials']==3
-    assert len(list((saved/'repeticiones').iterdir()))==2
-    next(b for b in at.button if b.label=='Eliminar ensayo seleccionado').click().run()
+    assert not at.error
+    saved = at.session_state['result_folder']
+    assert set(list_experiments(base))=={first,saved}
+    report = json.loads((saved/'evaluacion.json').read_text(encoding='utf-8'))
+    assert report['trials']==2 and 'goals' not in report
+    assert report['config']['modulation']=='BPSK'
+    second, = (saved/'repeticiones').iterdir()
+    assert json.loads((second/'configuracion.json').read_text(encoding='utf-8'))['config']['seed']==102
+    at.selectbox(key='result_folder').select(first).run()
     assert not at.exception
-    assert list_experiments(base)==[]
-    next(b for b in at.button if b.label=='Deshacer eliminación').click().run()
-    assert not at.exception
-    assert list_experiments(base)==[saved]
+    assert not at.error
+    assert at.session_state['selected_simulation']==first

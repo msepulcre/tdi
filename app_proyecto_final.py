@@ -1,28 +1,31 @@
 """Panel apaisado: python -m streamlit run app_proyecto_final.py"""
-from io import BytesIO, StringIO
+import csv
+from datetime import datetime
+from html import escape
+from io import BytesIO
 import json
 import os
 from pathlib import Path
 import zipfile
-import csv
-from html import escape
-import matplotlib.pyplot as plt
 import numpy as np
 from PIL import Image
 import streamlit as st
-import streamlit.components.v1 as components
 from tdi.final_project.config import LinkConfig
 from tdi.final_project.sources import demo_text,demo_image,text_source,image_source
 from tdi.final_project.simulation import simulate
 from tdi.final_project.reporting import (save_experiment,load_experiment,list_experiments,
-                                         figures,received_text,received_image,trash_experiment)
-from tdi.final_project.evaluation import simulate_series,DesignGoals
+                                         trash_experiment)
+from tdi.final_project.evaluation import simulate_series
 from tdi.final_project.help_text import FIELD_HELP,UI_HELP
 
 ROOT = Path(__file__).resolve().parent
 RESULTS = Path(os.environ.get('TDI_RESULTS_DIR', ROOT/'resultados/proyecto_final')).resolve()
-SOURCE_FROM_TRIAL = 'Fuente del ensayo cargado'
-RUN_DEFAULTS = {'trials':3, 'error_max':10., 'goodput_min':.1, 'latency_max':10000.}
+SOURCE_FROM_TRIAL = 'Fuente de la simulación cargada'
+RUN_DEFAULTS = {'trials':1, 'simulation_name':''}
+SETUP = 'Configuración del sistema'
+RESULTS_TAB = 'Resultados'
+HISTORY = 'Simulaciones realizadas'
+GUIDE = 'Guía'
 st.set_page_config(page_title='Simulador de comunicaciones · TDI',layout='wide')
 st.html('''<style>
 [data-testid="stHeader"] {min-height:0!important;height:2.45rem!important;pointer-events:none;}
@@ -31,8 +34,8 @@ st.html('''<style>
 [data-testid="stVerticalBlock"] {gap: .45rem;}
 [data-testid="stMetricValue"] {font-size: 1.45rem;}
 [data-testid="stMetricLabel"] {font-size: .82rem;}
-h2 {font-size:1.55rem!important; padding:.1rem 0 .25rem!important;}
-h3 {font-size:1.05rem!important; padding:.15rem 0!important;}
+[data-testid="stHeading"] h2 {font-size:1.55rem!important; padding:.1rem 0 .25rem!important;}
+[data-testid="stHeading"] h3 {font-size:1.05rem!important; padding:.15rem 0!important;}
 [data-testid="stCaptionContainer"] {margin-bottom:0!important;}
 [data-testid="stCaptionContainer"] p {font-size:.77rem; margin-bottom:.2rem;}
 [data-testid="stTooltipIcon"] {position:relative;}
@@ -107,26 +110,29 @@ def reset_parameters():
     st.session_state['upload_version'] = st.session_state.get('upload_version', 0) + 1
 
 
-def load_selected():
+def load_selected(folder):
     try:
-        selected = st.session_state.get('saved_choice')
-        if selected is None:
-            available = list_experiments(RESULTS)
-            if not available:
-                raise ValueError('No hay ensayos guardados para cargar')
-            selected = available[0]
-        source,config = load_experiment(selected)
-        evaluation_file = selected/'evaluacion.json'
-        if evaluation_file.exists():
-            report = json.loads(evaluation_file.read_text(encoding='utf-8'))
-            goals = report['goals']
-            st.session_state.update(trials=report['trials'], error_max=100*goals['packet_error_max'],
-                                    goodput_min=goals['goodput_min'], latency_max=goals['latency_max_symbols'])
+        source, config = load_experiment(folder)
+        evaluation_file = folder/'evaluacion.json'
+        trials = json.loads(evaluation_file.read_text(encoding='utf-8'))['trials'] if evaluation_file.exists() else 1
         set_defaults(config)
-        st.session_state['loaded_source'] = source
-        st.session_state['src_kind'] = SOURCE_FROM_TRIAL
+        st.session_state.update(trials=trials, loaded_source=source, src_kind=SOURCE_FROM_TRIAL,
+                                section=SETUP)
     except (OSError,ValueError,KeyError,TypeError) as error:
         st.session_state['notice'] = ('error',str(error))
+
+
+def open_results(folder):
+    st.session_state.update(selected_simulation=folder, result_folder=folder, section=RESULTS_TAB)
+
+
+def open_clicked_row(table_key, folders):
+    selection = st.session_state[table_key]['selection']
+    if selection['cells']:
+        row, _column = selection['cells'][0]
+        st.session_state[table_key] = {'selection':{**selection,'cells':[]}}
+        if 0<=row<len(folders):
+            open_results(folders[row])
 
 
 heading, reset = st.columns([8, 2], vertical_alignment='center')
@@ -162,8 +168,10 @@ def integer(label,field,minimum,maximum,disabled=False):
                                value=defaults[field],step=1,key='cfg_'+field,help=FIELD_HELP[field],disabled=disabled))
 
 
+if folder := st.session_state.pop('completed_folder', None):
+    open_results(folder)
 setup,results_tab,history,help_tab = st.tabs(
-    ['Configuración del sistema','Resultados','Ensayos','Guía'])
+    [SETUP,RESULTS_TAB,HISTORY,GUIDE], key='section', on_change='rerun')
 
 
 def decimal(label, field, minimum, maximum, step, format=None, disabled=False):
@@ -334,34 +342,23 @@ with setup, st.container(key='panel_enlace'):
             cfg['turnaround_symbols'] = integer('Espera (símbolos)','turnaround_symbols',0,4096,disabled=not arq)
 
     with series_panel:
-        lane('Semillas y límites de la serie')
-        seed,count,error,goodput,latency = st.columns([1,1,1.18,1.15,1.25],
-                                                              vertical_alignment='bottom',gap='small')
+        lane('Simulación')
+        seed,count,name,run = st.columns([1.15,.85,2.1,1],vertical_alignment='bottom',gap='small')
         with seed:
             cfg['seed'] = integer('Semilla inicial','seed',0,2**32-1)
         with count:
-            trials = st.number_input('Repeticiones',3,20,RUN_DEFAULTS['trials'],key='trials',help=UI_HELP['trials'])
-        with error:
-            error_max = st.number_input('PER máx. (%)',0.,100.,RUN_DEFAULTS['error_max'],
-                                        step=1.,key='error_max',help=UI_HELP['error_goal'])
-        with goodput:
-            goodput_min = st.number_input('Tasa útil mín.',0.,1e6,RUN_DEFAULTS['goodput_min'],
-                                           step=.05,key='goodput_min',help=UI_HELP['goodput_goal'])
-        with latency:
-            latency_max = st.number_input('Latencia máx.',1.,1e8,RUN_DEFAULTS['latency_max'],
-                                           step=100.,key='latency_max',help=UI_HELP['latency_goal'])
-
-    note,one,many = st.columns([3.8,1,1.2],vertical_alignment='center',gap='small')
-    with note:
-        st.html('<p class="tdi-run-note">Una vez usa la semilla inicial. Varias semillas ejecuta la inicial y '
-                'las siguientes, y compara sus medias con los límites.</p>')
-    with one:
-        submitted = st.button('Simular una vez',type='primary',width='stretch',key='run_once',
-                              help=UI_HELP['run_once'])
-    with many:
-        repeated = st.button('Simular varias semillas',width='stretch',key='run_series',help=UI_HELP['run_series'])
-    if submitted or repeated:
+            trials = st.number_input('Repeticiones',1,20,RUN_DEFAULTS['trials'],key='trials',help=UI_HELP['trials'])
+        with name:
+            label = st.text_input('Nombre de la simulación', key='simulation_name', max_chars=100,
+                                  placeholder='Ej.: imagen, canal fijo', help=UI_HELP['label'])
+        with run:
+            submitted = st.button('Simular', type='primary', width='stretch',key='run',
+                                  help=UI_HELP['run'])
+        st.html('<p class="tdi-run-note">Con semilla 101 y tres repeticiones se ejecutan 101, 102 y 103.</p>')
+    if submitted:
         try:
+            if not label.strip():
+                raise ValueError('Escribe un nombre para la simulación.')
             if convolutional:
                 cfg['generators'] = tuple(part.strip() for part in generators.split(','))
             if public_taps:
@@ -381,224 +378,239 @@ with setup, st.container(key='panel_enlace'):
                     raise ValueError('Selecciona una imagen')
                 with Image.open(uploaded) as image:
                     data = image_source(image)
-            if repeated:
-                goals = DesignGoals(error_max/100,goodput_min,latency_max)
-                with st.spinner('Simulando las semillas…'):
-                    series = simulate_series(data,configuration,goals,int(trials))
-                result = series[2][0]
-            else:
-                with st.spinner('Simulando la transmisión…'):
+            with st.spinner('Simulando y guardando los resultados…'):
+                if trials == 1:
                     result = simulate(data,configuration)
-                series = None
-            st.session_state.update(result=result, series=series)
-            st.session_state.pop('result_seed',None)
-            st.toast('Simulación terminada. Consulta Resultados o guárdala en Ensayos.')
+                    series = None
+                else:
+                    series = simulate_series(data,configuration,None,int(trials))
+                    result = series[2][0]
+                folder = save_experiment(result,RESULTS,label.strip(),series=series)
+            st.session_state['completed_folder'] = folder
+            st.rerun()
         except (ValueError,TypeError,OSError,np.linalg.LinAlgError) as error:
             st.error(str(error))
 
-result = st.session_state.get('result')
-series = st.session_state.get('series')
-with results_tab:
-    if series:
-        report, seed_rows, runs = series
-        goal_rows = []
-        for label,key,goal_key,check in [
-            ('PER (%)','packet_error_rate','packet_error_max','packet_error'),
-            ('Tasa útil (bits/uso)','goodput_bits_per_use','goodput_min','goodput'),
-            ('Latencia (símbolos)','latency_symbols','latency_max_symbols','latency'),
-        ]:
-            stats = report['summary'][key]
-            scale = 100 if check=='packet_error' else 1
-            goal_rows.append({'Métrica':label,'Media observada':scale*stats['mean'],
-                              'Desviación':scale*stats['std_between_runs'],
-                              'Límite':scale*report['goals'][goal_key],
-                              'Cumple en la muestra':'Sí' if report['checks'][check] else 'No'})
-        st.dataframe(goal_rows,hide_index=True)
-        seed_table = [{'Semilla':row['seed'],'Paquetes':row['packets'],
-                       'PER (%)':100*row['packet_error_rate'],
-                       'Tasa útil (bits/uso)':row['goodput_bits_per_use'],
-                       'Latencia (símbolos)':row['latency_symbols']} for row in seed_rows]
-        st.dataframe(seed_table,height=150,hide_index=True)
-        csv_data = StringIO()
-        writer = csv.DictWriter(csv_data,fieldnames=seed_rows[0].keys())
-        writer.writeheader()
-        writer.writerows(seed_rows)
-        st.download_button('Descargar CSV por semilla', csv_data.getvalue(),
-                           file_name='semillas.csv',mime='text/csv')
-        selected_seed = st.selectbox('Semilla para ver la reconstrucción y el diagnóstico',
-                                     [run.config.seed for run in runs], key='result_seed',
-                                     help=UI_HELP['result_seed'])
-        result = next(run for run in runs if run.config.seed==selected_seed)
-    if result is None:
-        st.caption('Ejecuta una simulación desde Configuración del sistema.')
-    else:
-        m = result.metrics
-        cols = st.columns(5)
-        cols[0].metric('BER tras FEC',f"{m['ber_after_fec']:.3g}",help=UI_HELP['ber'])
-        cols[1].metric('Paquetes incorrectos',f"{100*m['packet_error_rate']:.1f} %",help=UI_HELP['per'])
-        cols[2].metric('Bits útiles / uso',f"{m['goodput_exact_blocks_bits_per_use']:.3f}",help=UI_HELP['goodput'])
-        cols[3].metric('Retransmisiones',m.get('retransmissions',0),help=UI_HELP['retries'])
-        cols[4].metric('Reconstrucción exacta','Sí' if m['exact_reconstruction'] else 'No',help=UI_HELP['exact'])
-        st.caption(f'Semilla mostrada: {result.config.seed}.')
 
-    if result is not None:
-        left,right = st.columns(2)
-        if result.source.kind=='text':
-            left.text_area('Original',result.source.data.decode('utf-8',errors='replace'),height=210,disabled=True,help=UI_HELP['text'])
-            right.text_area('Recibido (? = bloque perdido o rechazado)',received_text(result),height=210,disabled=True,help=UI_HELP['text'])
-        elif result.source.kind=='image':
-            left.image(np.frombuffer(result.source.data,dtype=np.uint8).reshape(result.source.shape),caption='Original',width=280)
-            right.image(received_image(result),caption='Recibida: gris en bloques no entregados',width=280)
-        st.caption(f"Bytes entregados: {result.metrics['valid_bytes']} / {result.metrics['source_bytes']}. "
-                   f"Paquetes sin entregar por límite: {result.metrics.get('exhausted_packets',0)}.")
-        if result.metrics['diverged_chunks'] or result.metrics.get('calibration_failed_chunks',0):
-            st.warning('Hay entrenamientos divergentes o calibraciones inválidas. Revisa pilotos y parámetros del receptor.')
-
-    if result is not None:
-        choices = {'Constelación':'constelacion','Errores y aprendizaje':'errores','Entrega y coste':'entrega',
-                   'Canal estimado':'channel'}
-        if result.source.kind=='image':
-            choices['Imagen y diferencia'] = 'imagen'
-        view = st.selectbox('Vista de diagnóstico',list(choices),help=UI_HELP['diagnostic'])
-        chart,details = st.columns([3,1])
-        if choices[view]=='channel':
-            last = result.chunks[-1]
-            rows = [{'tap':i,'I':last.get(f'estimated_h{i}_i'),'Q':last.get(f'estimated_h{i}_q')}
-                    for i in range(result.config.channel_memory)]
-            chart.dataframe(rows,height=250,hide_index=True)
-            meta = getattr(result,'channel_metadata',{})
-            if meta.get('paths'):
-                details.caption(f"Perfil {meta['profile']}: adaptación discreta de una tabla publicada.")
-                details.link_button('Fuente del perfil',meta['source'])
-        else:
-            for name,fig in figures(result).items():
-                if name==choices[view]:
-                    chart.pyplot(fig,width=820)
-                plt.close(fig)
-        details.metric('Usos totales',result.metrics['channel_uses'],help=UI_HELP['uses'])
-        details.metric('Latencia media / paquete',f"{result.metrics.get('mean_packet_latency_symbols',0):.0f} símbolos",help=UI_HELP['latency'])
-        details.metric('Fallos de CRC',result.metrics.get('crc_failed_attempts',result.metrics['crc_failed_packets']),help=UI_HELP['crc'])
-        details.caption('MSE de entrenamiento; en LLR la ganancia y el ruido se estiman con pilotos reservados. '
-                        'Los parámetros del canal oculto no se revelan.')
-
-def trial_name(folder):
+def simulation_label(folder):
     try:
         meta = json.loads((folder/'experimento.json').read_text(encoding='utf-8'))
     except (OSError,ValueError):
         return folder.name
     label = meta.get('label',folder.name)
-    identifier = folder.name.rsplit('_',1)[-1]
     if str(label).startswith('evaluacion_evaluacion_'):
         label = 'Repetición de una serie anterior'
-    runs = meta.get('runs',1)
-    suffix = f' · {runs} semillas' if runs>1 else ''
-    return f'{label}{suffix} · {folder.name[:15]} · {identifier}'
-
-
-def delete_selected():
     try:
-        folder = st.session_state['saved_choice']
-        st.session_state['last_removed'] = trash_experiment(RESULTS,folder)
-        st.session_state['notice'] = ('success','Ensayo movido a la papelera.')
-    except (OSError,ValueError,TypeError) as error:
-        st.session_state['notice'] = ('error',str(error))
+        date = datetime.fromisoformat(meta['saved_at']).strftime('%d/%m/%Y %H:%M:%S')
+    except (KeyError,TypeError,ValueError):
+        date = folder.name[:15]
+    identifier = folder.name.rsplit('_',1)[-1]
+    runs = meta.get('runs',1)
+    suffix = f' · {runs} semillas' if isinstance(runs,int) and runs>1 else ''
+    return f'{label}{suffix} · {date} · {identifier}'
+
+
+def read_series(folder):
+    report_path = folder/'evaluacion.json'
+    if not report_path.is_file():
+        return None, []
+    report = json.loads(report_path.read_text(encoding='utf-8'))
+    with (folder/'ensayos.csv').open(encoding='utf-8-sig', newline='') as stream:
+        rows = list(csv.DictReader(stream))
+    return report, rows
+
+
+def show_results(folder):
+    source, cfg = load_experiment(folder)
+    if cfg.noise_enabled:
+        channel_level = f'Es/N₀ = {cfg.esn0_db:g} dB'
+    else:
+        channel_level = 'ruido desactivado'
+    st.caption(f'{source.name} · {len(source.data)} bytes · {cfg.modulation} · '
+               f'{cfg.coding} · {cfg.channel} · {channel_level}')
+    with st.expander('Configuración guardada'):
+        st.json(cfg.to_dict())
+    report, rows = read_series(folder)
+    run_folder = folder
+    if report:
+        summary = []
+        for label,key,scale in (
+            ('PER (%)','packet_error_rate',100),
+            ('Tasa útil (bits/uso)','goodput_bits_per_use',1),
+            ('Latencia media por paquete (símbolos)','latency_symbols',1),
+        ):
+            stats = report['summary'][key]
+            summary.append({'Métrica':label, 'Media':scale*stats['mean'],
+                            'Desviación':scale*stats['std_between_runs']})
+        st.subheader('Resumen de la serie')
+        st.dataframe(summary,hide_index=True)
+        seed_table = [{'Semilla':int(row['seed']), 'Paquetes':int(row['packets']),
+                       'PER (%)':100*float(row['packet_error_rate']),
+                       'Tasa útil (bits/uso)':float(row['goodput_bits_per_use']),
+                       'Latencia (símbolos)':float(row['latency_symbols'])} for row in rows]
+        st.dataframe(seed_table,hide_index=True)
+        st.download_button('Descargar CSV por semilla', (folder/'ensayos.csv').read_bytes(),
+                           file_name='semillas.csv',mime='text/csv')
+        paths = {int(row['seed']): row['carpeta'] for row in rows}
+        seed = st.selectbox('Semilla para ver los resultados detallados', list(paths),
+                            key=f'seed_{folder.name}', help=UI_HELP['result_seed'])
+        run_folder = (folder/paths[seed]).resolve()
+        if not run_folder.is_relative_to(folder.resolve()):
+            raise ValueError('La carpeta de la semilla debe pertenecer a la simulación.')
+
+    metrics = json.loads((run_folder/'metricas.json').read_text(encoding='utf-8'))
+    st.caption(f"Semilla mostrada: {seed if report else cfg.seed}.")
+    labels = [
+        ('BER tras FEC',f"{metrics['ber_after_fec']:.3g}",'ber'),
+        ('Paquetes incorrectos',f"{100*metrics['packet_error_rate']:.1f} %",'per'),
+        ('Bits útiles / uso',f"{metrics['goodput_exact_blocks_bits_per_use']:.3f}",'goodput'),
+        ('Retransmisiones',metrics.get('retransmissions',0),'retries'),
+        ('Reconstrucción exacta','Sí' if metrics['exact_reconstruction'] else 'No','exact'),
+        ('Usos totales',metrics['channel_uses'],'uses'),
+        ('Latencia media / paquete',f"{metrics.get('mean_packet_latency_symbols',0):.0f} símbolos",'latency'),
+        ('Fallos de CRC',metrics.get('crc_failed_attempts',metrics['crc_failed_packets']),'crc'),
+    ]
+    for column, (label,value,help_key) in zip(st.columns(len(labels)), labels):
+        column.metric(label,value,help=UI_HELP[help_key])
+
+    st.subheader('Reconstrucción')
+    original, received = st.columns(2)
+    if source.kind=='text':
+        original.text_area('Original',source.data.decode('utf-8',errors='replace'),
+                           height=170,disabled=True,help=UI_HELP['text'])
+        received.text_area('Recibido', (run_folder/'recibido.txt').read_text(encoding='utf-8'),
+                           height=170,disabled=True,help=UI_HELP['text'])
+    elif source.kind=='image':
+        original.image(str(run_folder/'original.png'),caption='Original',width=280)
+        received.image(str(run_folder/'recibida.png'),caption='Recibida · gris en bloques no entregados',width=280)
+    st.caption(f"Bytes entregados: {metrics['valid_bytes']} / {metrics['source_bytes']}. "
+               f"Paquetes sin entregar por límite: {metrics.get('exhausted_packets',0)}.")
+    if metrics['diverged_chunks'] or metrics.get('calibration_failed_chunks',0):
+        st.warning('Hay entrenamientos divergentes o calibraciones inválidas. Revisa los parámetros del receptor.')
+
+    for filename, title in (
+        ('constelacion.png','Constelación'),
+        ('errores.png','Errores y aprendizaje'),
+        ('entrega.png','Entrega y coste'),
+        ('imagen.png','Imagen y diferencia'),
+    ):
+        figure = run_folder/filename
+        if figure.is_file():
+            st.subheader(title)
+            st.image(str(figure),width=900)
+            if filename=='errores.png':
+                st.caption('MSE de entrenamiento. Con decisión blanda, la ganancia y el ruido '
+                           'de las LLR se estiman con pilotos reservados.')
+    st.subheader('Canal estimado')
+    with (run_folder/'entrenamiento.csv').open(encoding='utf-8-sig',newline='') as stream:
+        last = None
+        for last in csv.DictReader(stream):
+            pass
+    if last:
+        taps = [{'Tap':i, 'I':float(last[f'estimated_h{i}_i']), 'Q':float(last[f'estimated_h{i}_q'])}
+                for i in range(cfg.channel_memory) if f'estimated_h{i}_i' in last]
+        st.dataframe(taps,hide_index=True)
+    metadata_path = run_folder/'canal.json'
+    if metadata_path.is_file():
+        meta = json.loads(metadata_path.read_text(encoding='utf-8'))
+        if meta.get('paths'):
+            st.caption(f"Perfil {meta['profile']}. Adaptación discreta de una tabla publicada.")
+            st.link_button('Fuente del perfil',meta['source'])
+
+
+def remove_simulations(folders):
+    removed = []
+    errors = []
+    for folder in folders:
+        try:
+            removed.append(trash_experiment(RESULTS,folder))
+        except (OSError,ValueError) as error:
+            errors.append(f'{folder.name}: {error}')
+    if removed:
+        st.session_state['last_removed'] = removed
+        st.session_state['notice'] = ('success',f'Simulaciones movidas a la papelera: {len(removed)}.')
+    if errors:
+        st.session_state['notice'] = ('error',' · '.join(errors))
 
 
 def undo_delete():
-    try:
-        removed, original = st.session_state['last_removed']
-        if original.exists():
-            raise ValueError('Ya existe una carpeta con el mismo nombre')
-        removed.rename(original)
-        del st.session_state['last_removed']
-        st.session_state['saved_choice'] = original
-        st.session_state['notice'] = ('success','Ensayo restaurado.')
-    except (OSError,ValueError) as error:
-        st.session_state['notice'] = ('error',str(error))
+    pending = []
+    for removed, original in st.session_state.pop('last_removed', []):
+        try:
+            if original.exists():
+                raise ValueError('Ya existe una carpeta con el mismo nombre')
+            removed.rename(original)
+        except (OSError, ValueError):
+            pending.append((removed, original))
+    if pending:
+        st.session_state['last_removed'] = pending
+        st.session_state['notice'] = ('error','No se han podido restaurar todas las simulaciones.')
+    else:
+        st.session_state['notice'] = ('success','Simulaciones restauradas.')
 
 
-with history:
+@st.fragment
+def download_simulation(folder):
+    if st.button('Preparar ZIP'):
+        try:
+            archive = BytesIO()
+            with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as zipped:
+                for file in folder.rglob('*'):
+                    if file.is_file() and not file.is_symlink() and file.resolve().is_relative_to(folder):
+                        zipped.write(file,file.relative_to(folder))
+            st.download_button('Descargar ZIP',archive.getvalue(),file_name=folder.name+'.zip')
+        except OSError as error:
+            st.error(str(error))
+
+
+if results_tab.open or history.open:
     saved = list_experiments(RESULTS)
-    if st.session_state.get('saved_choice') not in saved:
-        st.session_state['saved_choice'] = saved[0] if saved else None
-    left,right = st.columns([1.2,2])
-    with left:
-        st.caption('Un ensayo es una simulación guardada. Puede contener una transmisión o una serie de semillas.')
-        label = st.text_input('Nombre del ensayo','',placeholder='Ej.: imagen, canal fijo, QPSK',help=UI_HELP['label'])
-        latest = st.session_state.get('result')
-        if st.button('Guardar última simulación',disabled=latest is None):
-            if not label.strip():
-                st.warning('Escribe un nombre para identificar el ensayo.')
-            else:
-                try:
-                    folder = save_experiment(latest,RESULTS,label.strip(),series=series)
-                    st.session_state['saved_choice'] = folder
-                    st.session_state['notice'] = ('success',f'Ensayo guardado: {label.strip()}')
-                    st.rerun()
-                except (OSError,ValueError) as error:
-                    st.error(str(error))
-        notice = st.session_state.pop('notice', None)
-        if notice:
-            if notice[0]=='success':
-                st.success(notice[1])
-            else:
-                st.error(notice[1])
-        st.caption(f'{len(saved)} ensayos guardados')
-        selected = st.selectbox('Ensayo guardado',saved,format_func=trial_name,key='saved_choice',
-                                disabled=not saved,help=UI_HELP['saved'])
-        st.button('Cargar fuente y configuración',on_click=load_selected,disabled=not saved)
-        if selected:
-            @st.fragment
-            def download_trial():
-                if st.button('Preparar ZIP del ensayo',key='prepare_zip'):
-                    try:
-                        archive = BytesIO()
-                        with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as zipped:
-                            for file in selected.rglob('*'):
-                                if file.is_file() and not file.is_symlink() and file.resolve().is_relative_to(selected):
-                                    zipped.write(file,file.relative_to(selected))
-                        st.download_button('Descargar ZIP',archive.getvalue(),file_name=selected.name+'.zip')
-                    except OSError as error:
-                        st.error(str(error))
-            download_trial()
-            st.button('Eliminar ensayo seleccionado', on_click=delete_selected)
+    names = {path:simulation_label(path) for path in saved}
+    notice = st.session_state.pop('notice', None)
+    if notice:
+        (st.success if notice[0]=='success' else st.error)(notice[1])
+
+if results_tab.open:
+    with results_tab:
+        if not saved:
+            st.info('Pon un nombre y pulsa Simular en Configuración del sistema.')
+        else:
+            if st.session_state.get('result_folder') not in saved:
+                selected = st.session_state.get('selected_simulation')
+                st.session_state['result_folder'] = selected if selected in saved else saved[0]
+            current = st.selectbox('Simulación',saved,format_func=names.get,key='result_folder',
+                                   help=UI_HELP['saved'])
+            st.session_state['selected_simulation'] = current
+            try:
+                show_results(current)
+            except (OSError,ValueError,TypeError,KeyError) as error:
+                st.error(f'No se pueden abrir estos resultados. {error}')
+
+if history.open:
+    with history:
+        if not saved:
+            st.info('Las simulaciones aparecen aquí al pulsar Simular.')
+        else:
+            records = [{'Simulación':names[path]} for path in saved]
+            # Cambia la identidad al cambiar las filas para descartar selecciones por índice obsoletas.
+            table_key = f'history_{hash(tuple(saved))}'
+            st.caption('Pulsa el nombre para abrir los resultados. Usa las casillas para seleccionar simulaciones.')
+            table = st.dataframe(records,hide_index=True,selection_mode=['multi-row','single-cell'],
+                                 on_select=lambda:open_clicked_row(table_key,saved),key=table_key,height=380)
+            marked = [saved[i] for i in table.selection.rows if i<len(saved)]
+            view,load,remove = st.columns(3)
+            single = marked[0] if len(marked)==1 else None
+            view.button('Ver resultados',on_click=open_results,args=(single,),disabled=single is None)
+            load.button('Cargar fuente y configuración',on_click=load_selected,args=(single,),
+                        disabled=single is None)
+            remove.button('Eliminar seleccionadas',on_click=remove_simulations,args=(marked,),
+                          disabled=not marked)
+            if single:
+                download_simulation(single)
         if 'last_removed' in st.session_state:
             st.button('Deshacer eliminación',on_click=undo_delete)
-    with right:
-        compared = st.multiselect('Comparar ensayos',saved,format_func=trial_name,help=UI_HELP['compare'])
-        rows = []
-        for folder in compared:
-            try:
-                metrics = json.loads((folder/'metricas.json').read_text(encoding='utf-8'))
-                config = json.loads((folder/'configuracion.json').read_text(encoding='utf-8'))['config']
-                evaluation_file = folder/'evaluacion.json'
-                summary = json.loads(evaluation_file.read_text(encoding='utf-8'))['summary'] if evaluation_file.exists() else None
-                rows.append({'Ensayo':trial_name(folder),'Modulación':config['modulation'],'FEC':config['coding'],
-                             'PER (%)':100*(summary['packet_error_rate']['mean'] if summary else metrics['packet_error_rate']),
-                             'Tasa útil':summary['goodput_bits_per_use']['mean'] if summary else metrics['goodput_exact_blocks_bits_per_use'],
-                             'Latencia':summary['latency_symbols']['mean'] if summary else metrics['mean_packet_latency_symbols']})
-            except (OSError,ValueError,KeyError) as error:
-                st.warning(f'{folder.name}: {error}')
-        if rows:
-            st.dataframe(rows,height=240,hide_index=True)
 
-with help_tab:
-    manual = st.checkbox('Consultar el manual HTML completo',help=UI_HELP['manual'])
-    if manual:
-        components.html((ROOT/'docs/manual_proyecto_final.html').read_text(encoding='utf-8'),height=370,scrolling=True)
-    else:
-        st.caption('Cada campo tiene un signo ? con explicación local. Para más detalle, consulta o descarga el manual HTML.')
-    a,b = st.columns(2)
-    if not manual:
-        a.markdown('''### Flujo de trabajo
-1. Ajusta el enlace en **Configuración del sistema**.
-2. Pulsa **Simular una vez** o **Simular varias semillas**.
-3. Consulta la reconstrucción, las métricas y las gráficas en **Resultados**.
-4. Guarda las simulaciones que quieras conservar en **Ensayos**.''')
-        b.markdown('''### Para interpretar los resultados
-- El coste incluye pilotos, guardas, redundancia y retorno.
-- Los bloques grises o ? son información no entregada.
-- Los perfiles publicados usan una adaptación documentada.
-- El retorno es ideal y la sincronización se supone conocida.
-- La evaluación es empírica; el receptor no consulta el original.''')
-    st.download_button('Descargar manual HTML',(ROOT/'docs/manual_proyecto_final.html').read_bytes(),file_name='manual_proyecto_final.html',mime='text/html')
+if help_tab.open:
+    with help_tab:
+        manual = (ROOT/'docs/manual_proyecto_final.html').read_text(encoding='utf-8')
+        st.html(manual[manual.index('<style>'):manual.index('</main>')+len('</main>')])

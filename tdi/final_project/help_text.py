@@ -39,21 +39,16 @@ FIELD_HELP = {
 }
 
 UI_HELP = {
-    'reset': 'Restaura la fuente de texto de ejemplo, los parámetros del enlace, la semilla inicial, las repeticiones y los límites por defecto.',
-    'run_once': 'Ejecuta una transmisión con los ajustes visibles y la semilla inicial.',
-    'run_series': 'Ejecuta la configuración visible tantas veces como indique Repeticiones, con la semilla inicial y las siguientes. Compara las medias con los límites.',
+    'reset': 'Restaura la fuente de texto de ejemplo, los parámetros del enlace, la semilla inicial y las repeticiones.',
+    'run': 'Ejecuta los ajustes visibles tantas veces como indique Repeticiones y guarda todas las salidas juntas con el nombre indicado.',
     'result_seed': 'Selecciona la ejecución cuyos datos recibidos y gráficas se muestran debajo del resumen.',
     'source': 'Texto usa bytes UTF-8. Imagen de ejemplo es una carta RGB de 64×64 (12288 bytes). Telemetría de ejemplo carga los 96 registros CSV sintéticos del caso C (1668 bytes), como texto completo. Cargar imagen transmite píxeles RGB, sin el contenedor PNG/JPEG. Una fuente cargada recupera exactamente los bytes del ensayo guardado.',
     'text': 'Contenido UTF-8 que realmente se transmitirá al elegir Texto; caracteres acentuados pueden ocupar varios bytes. El visor sustituye secuencias inválidas y usa ? para bloques no entregados.',
     'upload': 'Selecciona PNG, JPEG o BMP y elige Cargar imagen como fuente. Se convierte a RGB uint8 y se transmiten tres bytes por píxel. Límite de fuente: 262144 bytes; reduce la resolución de imágenes grandes antes de cargarlas.',
     'diagnostic': 'Constelaciones: hasta 10000 muestras iniciales. Errores/aprendizaje: toda la transmisión; MSE sobre entrenamiento. Canal estimado muestra el último ajuste. Imagen diferencia promedia |ΔR|, |ΔG| y |ΔB|; no es una métrica perceptual.',
-    'saved': 'Elige un ensayo por su nombre. Cargar fuente y configuración recupera los ajustes y la fuente. En una serie se carga la semilla inicial.',
-    'label': 'Pon un nombre que identifique la simulación. El ZIP incluye fuente, configuración, CSV y figuras. Una serie se guarda como un ensayo con todas sus semillas.',
-    'compare': 'Selecciona varias carpetas para comparar sus métricas globales. Comprueba fuente, Es/N0, canal, costes y semillas antes de atribuir una diferencia a una decisión de diseño.',
-    'trials': 'Número de transmisiones al pulsar Simular varias semillas. Con semilla inicial 101 y tres repeticiones se usan 101, 102 y 103. En perfiles y canales ocultos puede variar también la realización del canal.',
-    'error_goal': 'Límite en porcentaje para la PER media de la serie. Por ejemplo, 10 significa que se admite hasta un 10 % de paquetes incorrectos o perdidos en promedio.',
-    'goodput_goal': 'Tasa útil media mínima de la serie, en bits originales recuperados por período de símbolo. El tiempo incluye datos, pilotos, guardas, retorno y espera.',
-    'latency_goal': 'Latencia media máxima por paquete, en períodos de símbolo. Primero se promedian los paquetes de cada transmisión y después las transmisiones de la serie.',
+    'saved': 'Selecciona por nombre la simulación guardada que quieres consultar. La configuración que se muestra es la utilizada en esa simulación.',
+    'label': 'Pon un nombre que identifique la fuente, el escenario o el cambio que vas a probar. Todas las repeticiones se guardan bajo el mismo nombre.',
+    'trials': 'Número de transmisiones al pulsar Simular. Con semilla inicial 101 y tres repeticiones se usan 101, 102 y 103. En perfiles y canales ocultos puede variar también la realización del canal.',
     'ber': 'Bits erróneos tras decodificar FEC / bits de trama comparados, sobre todos los intentos. Incluye cabeceras y datos comprimidos; no es la BER del texto o imagen reconstruidos. El original sólo lo usa el evaluador.',
     'per': 'Fracción de paquetes originales que al final no se entregaron exactamente. Incluye datos erróneos mostrados y borrados. La exactitud se comprueba sólo en el evaluador, nunca para decidir ACK.',
     'goodput': 'Tasa útil de transferencia G: bits originales de paquetes recuperados completamente divididos por los períodos de símbolo consumidos. Un paquete de 100 bytes aporta 800 bits útiles aunque se envíe varias veces; todos sus intentos cuentan en la duración. Incluye datos de trama, entrenamiento, guardas, retorno y espera.',
@@ -62,5 +57,5 @@ UI_HELP = {
     'uses': 'Periodos de símbolo del enlace directo más retorno y espera. Guardas en cero consumen tiempo aunque no energía. Los ACK/NACK se modelan ideales y se cobran por intento.',
     'latency': 'Promedio de periodos de símbolo por paquete hasta entrega/abandono; incluye todas sus retransmisiones y el retorno. El tiempo total de transferir la fuente se mide con Usos totales.',
     'crc': 'Número de intentos cuyo CRC32 no coincide; no son necesariamente paquetes finales perdidos. Un paquete puede fallar inicialmente y entregarse en un reintento.',
-    'manual': 'Consulta el manual completo dentro del panel o descarga el HTML autocontenido para abrirlo en cualquier navegador, sin servidor ni conexión.',
+    'manual': 'La pestaña Guía muestra el manual completo. Usa los enlaces del índice o desplázate por la página.',
 }

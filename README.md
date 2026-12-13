@@ -31,17 +31,17 @@ python -m streamlit run app_proyecto_final.py --server.address 127.0.0.1 --brows
 Abrir un navegador y escribir `http://127.0.0.1:8501/` en la barra de direcciones.
 Mantener la consola abierta mientras se utiliza el panel.
 
-En **Configuración del sistema**, selecciona los ajustes y pulsa **Simular una
-vez** para usar la semilla inicial. **Simular varias semillas** repite los ajustes
-y contrasta las medias con los límites. Consulta la reconstrucción y las gráficas
-en **Resultados**. Guarda la última simulación con un nombre en **Ensayos**.
+En **Configuración del sistema**, elige los ajustes, escribe un nombre y pulsa
+**Simular**. Se guardan la configuración, los CSV y las gráficas de todas las
+repeticiones. Consulta la reconstrucción y las gráficas en **Resultados**.
+Abre, descarga o elimina simulaciones desde **Simulaciones realizadas**.
 
 El modo de entrega permite visualizar daños en un solo envío o usar CRC con
 retransmisiones limitadas. El retorno ACK/NACK se modela ideal, con duración y
 espera configurables que cuentan en el rendimiento y la latencia.
 
 Cada campo y métrica tiene un signo **?** con una explicación emergente. En
-**Guía** puede consultarse y descargarse el [manual HTML](docs/manual_proyecto_final.html).
+**Guía** se muestra directamente el [manual HTML](docs/manual_proyecto_final.html) completo.
 Las imágenes cargadas y el ejemplo integrado se transmiten en RGB, sin el
 contenedor PNG/JPEG; se mantiene la carga de ensayos antiguos en gris.
 

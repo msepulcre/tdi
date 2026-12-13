@@ -87,10 +87,14 @@ def test_gui_fields_have_help_and_manual_available(tmp_path,monkeypatch):
     for collection in (at.selectbox,at.number_input,at.slider,at.checkbox,at.text_input,at.text_area,at.multiselect):
         for field in collection:
             assert field.proto.help,field.label
-    next(c for c in at.checkbox if c.label=='Consultar el manual HTML completo').check().run()
+    at.session_state['section']='Guía'
+    at.run()
     assert not at.exception
-    html = (root/'docs/manual_proyecto_final.html').read_text(encoding='utf-8')
+    manual = [element for element in at.get('html') if 'id="tdi-manual"' in element.proto.body]
+    assert len(manual)==1
+    html = manual[0].proto.body
     assert all(f'<h3>{key}</h3>' in html for key in FIELD_HELP)
+    assert '<iframe' not in html and '<script' not in html
 
 
 def test_gui_telemetry_uses_the_complete_common_source(tmp_path,monkeypatch):
@@ -99,7 +103,9 @@ def test_gui_telemetry_uses_the_complete_common_source(tmp_path,monkeypatch):
     root = Path(__file__).resolve().parents[1]
     at = AppTest.from_file(str(root/'app_proyecto_final.py'),default_timeout=45).run()
     at.selectbox(key='src_kind').select('Telemetría de ejemplo')
-    next(b for b in at.button if b.label=='Simular una vez').click().run()
+    at.text_input(key='simulation_name').set_value('Telemetría')
+    at.button(key='run').click().run()
     assert not at.exception
-    assert at.session_state['result'].source.data==(root/'datos/proyecto_final/telemetria_prueba.csv').read_bytes()
-    assert len(at.session_state['result'].source.data)==1668
+    data = (at.session_state['result_folder']/'fuente.bin').read_bytes()
+    assert data==(root/'datos/proyecto_final/telemetria_prueba.csv').read_bytes()
+    assert len(data)==1668

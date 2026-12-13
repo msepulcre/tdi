@@ -182,20 +182,16 @@ def test_gui_transmit_does_not_run_on_control_changes(tmp_path,monkeypatch):
     app = Path(__file__).resolve().parents[1]/'app_proyecto_final.py'
     at = AppTest.from_file(str(app),default_timeout=45).run()
     assert not at.exception
-    assert 'result' not in at.session_state
-    button = next(b for b in at.button if b.label=='Simular una vez')
-    button.click().run()
+    base = tmp_path/'ensayos'
+    assert not base.exists()
+    at.text_input(key='simulation_name').set_value('Simulación de prueba')
+    at.button(key='run').click().run()
     assert not at.exception
-    first = at.session_state['result']
+    folder = at.session_state['result_folder']
+    assert folder.parent==base
+    at.session_state['section']='Configuración del sistema'
+    at.run()
     at.selectbox(key='cfg_modulation').select('16-QAM').run()
     assert not at.exception
-    assert at.session_state['result'].config.modulation==first.config.modulation
-    next(w for w in at.text_input if w.label=='Nombre del ensayo').set_value('Ensayo de prueba')
-    next(b for b in at.button if b.label=='Guardar última simulación').click().run()
-    assert not at.exception
-    folder = at.session_state['saved_choice']
-    assert folder.parent==tmp_path/'ensayos'
+    assert list(base.iterdir())==[folder]
     assert json.loads((folder/'configuracion.json').read_text(encoding='utf-8'))['config']['modulation']=='QPSK'
-    next(b for b in at.button if b.label=='Cargar fuente y configuración').click().run()
-    assert not at.exception
-    assert at.selectbox(key='cfg_modulation').value=='QPSK'

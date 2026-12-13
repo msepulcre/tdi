@@ -22,10 +22,12 @@ class DesignGoals:
 
 
 def _evaluate(source,config,goals,trials,collect,progress):
-    goals.validate()
+    if goals is not None:
+        goals.validate()
     config.validate()
-    if type(trials) is not int or not 3<=trials<=20 or config.seed+trials-1>2**32-1:
-        raise ValueError('Usar entre 3 y 20 semillas consecutivas válidas')
+    minimum = 2 if goals is None else 3
+    if type(trials) is not int or not minimum<=trials<=20 or config.seed+trials-1>2**32-1:
+        raise ValueError(f'Usar entre {minimum} y 20 semillas consecutivas válidas')
     rows = []
     for i in range(trials):
         cfg = replace(config,seed=config.seed+i)
@@ -43,12 +45,14 @@ def _evaluate(source,config,goals,trials,collect,progress):
         values = np.array([r[key] for r in rows])
         summary[key] = {'mean':float(values.mean()),'std_between_runs':float(values.std(ddof=1)),
                         'min':float(values.min()),'max':float(values.max())}
-    checks = {'packet_error':summary['packet_error_rate']['mean']<=goals.packet_error_max,
-              'goodput':summary['goodput_bits_per_use']['mean']>=goals.goodput_min,
-              'latency':summary['latency_symbols']['mean']<=goals.latency_max_symbols}
-    report = {'schema':1,'trials':trials,'goals':asdict(goals),'config':config.to_dict(),
-              'source':source.metadata(),'summary':summary,'checks':checks,'all_met_in_sample':all(checks.values()),
-              'note':'Objetivos comparados con medias observadas; no certifican probabilidades ni rendimiento fuera de la muestra.'}
+    report = {'schema':1,'trials':trials,'config':config.to_dict(),
+              'source':source.metadata(),'summary':summary}
+    if goals is not None:
+        checks = {'packet_error':summary['packet_error_rate']['mean']<=goals.packet_error_max,
+                  'goodput':summary['goodput_bits_per_use']['mean']>=goals.goodput_min,
+                  'latency':summary['latency_symbols']['mean']<=goals.latency_max_symbols}
+        report.update(goals=asdict(goals), checks=checks, all_met_in_sample=all(checks.values()),
+                      note='Objetivos comparados con medias observadas; no certifican probabilidades ni rendimiento fuera de la muestra.')
     return report, rows
 
 

@@ -114,30 +114,36 @@ def generate():
     html = '''<!doctype html><html lang="es"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TDI · Manual del laboratorio extremo a extremo</title><style>
-:root{font:16px/1.6 system-ui,sans-serif;color:#243447;background:#f1f5f8}
-body{max-width:1100px;margin:auto;padding:20px}main{background:white;padding:28px;border-radius:12px}
-nav{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 18px}a{color:#124e78}h1,h2,h3{line-height:1.25;color:#124e78}
-h2{border-top:1px solid #d5e0e8;padding-top:24px}code{background:#edf2f5;padding:2px 4px;overflow-wrap:anywhere}
-pre{background:#edf2f5;padding:14px;overflow:auto}pre code{padding:0}table{border-collapse:collapse;width:100%}
-th,td{text-align:left;padding:8px;border-bottom:1px solid #ccd7df}.table{overflow:auto}
-caption{text-align:left;font-weight:600;padding:8px 0}figcaption{text-align:center;font-size:.9rem;margin-top:8px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
-article{background:#f5f8fa;border:1px solid #dce5eb;border-radius:8px;padding:14px}article h3{margin:0}
-.default{font-size:.85rem;color:#526373}.note{background:#eaf2f8;padding:12px;border-left:4px solid #124e78}
-@media print{body{padding:0;background:white}main{padding:0}article{break-inside:avoid}nav{display:none}}
-</style><main><nav><a href="#inicio">Funcionamiento</a><a href="#parametros">Parámetros y ?</a>
+body:has(> #tdi-manual){margin:0;background:#f1f5f8}
+#tdi-manual{box-sizing:border-box;max-width:1100px;margin:auto;background:white;color:#243447;
+padding:clamp(12px,3vw,28px);font:16px/1.6 system-ui,sans-serif;border-radius:12px}
+#tdi-manual nav{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 18px}
+#tdi-manual :is(a,h1,h2,h3){color:#124e78}
+#tdi-manual :is(h1,h2,h3){line-height:1.25}
+#tdi-manual [id]{scroll-margin-top:4rem}
+#tdi-manual h2{border-top:1px solid #d5e0e8;padding-top:24px}
+#tdi-manual code{background:#edf2f5;padding:2px 4px;overflow-wrap:anywhere}
+#tdi-manual pre{background:#edf2f5;padding:14px;overflow:auto}
+#tdi-manual pre code{padding:0}
+#tdi-manual table{border-collapse:collapse;width:100%}
+#tdi-manual :is(th,td){text-align:left;padding:8px;border-bottom:1px solid #ccd7df}
+#tdi-manual .table{overflow:auto}
+#tdi-manual caption{text-align:left;font-weight:600;padding:8px 0}
+#tdi-manual figure{margin-inline:0}
+#tdi-manual figcaption{text-align:center;font-size:.9rem;margin-top:8px}
+#tdi-manual .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+#tdi-manual article{background:#f5f8fa;border:1px solid #dce5eb;border-radius:8px;padding:14px}
+#tdi-manual article h3{margin:0}
+#tdi-manual .default{font-size:.85rem;color:#526373}
+#tdi-manual .note{background:#eaf2f8;padding:12px;border-left:4px solid #124e78}
+@media print{#tdi-manual{padding:0}#tdi-manual article{break-inside:avoid}#tdi-manual nav{display:none}}
+</style><main id="tdi-manual"><nav><a href="#inicio">Funcionamiento</a><a href="#parametros">Parámetros y ?</a>
 <a href="#panel">Campos del panel y métricas</a></nav><div id="inicio"></div>
 <p class="note">Manual autocontenido · TDI 2026–2027. En el panel, cada signo <b>?</b> muestra una explicación local.
-Este documento amplía esas ayudas y se puede guardar o imprimir sin conexión. Los valores iniciales sirven para explorar.</p>'''
+Este documento amplía esas ayudas. Los valores iniciales sirven para explorar.</p>'''
     html += body+'<h2 id="parametros">Referencia de todos los parámetros</h2><div class="cards">'+cards+'</div>'
     html += '<h2 id="panel">Campos del panel y métricas</h2><div class="cards">'+metrics+'</div></main>'
-    # En about:srcdoc, un enlace # puede resolverse contra la URL del panel.
-    # Mantener la navegación dentro del propio documento, también sin servidor.
-    html += '''<script>document.addEventListener('click',function(event){
-const link=event.target.closest('a[href^="#"]');if(!link)return;
-const target=document.getElementById(link.getAttribute('href').slice(1));
-if(target){event.preventDefault();target.scrollIntoView({block:'start'});}
-});</script></html>\n'''
+    html += '</html>\n'
     target = ROOT/'docs/manual_proyecto_final.html'
     target.parent.mkdir(exist_ok=True)
     target.write_text(html,encoding='utf-8')

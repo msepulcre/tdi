@@ -229,12 +229,13 @@ El retorno se modela ideal, sin errores ni pérdidas. Su duración y espera se c
 | Confirmación | Entre 1 y 4096 períodos por ACK/NACK, sólo en el modo con validación y retransmisiones. |
 | Espera | Entre 0 y 4096 períodos adicionales por intento. Representa espera de retorno o procesamiento. |
 
-### Control de los experimentos
+### Control de la simulación
 La semilla es un entero entre 0 y 2^32-1 que determina ruido, pilotos, secuencia de aleatorización y, cuando corresponde, realización del canal. Debe conservarse con la fuente y la configuración.
 
-La semilla inicial se usa en **Simular una vez**. **Simular varias semillas**
-repite los ajustes visibles de 3 a 20 veces, desde la semilla inicial y con
-las siguientes consecutivas. Cada ejecución recalcula el enlace con su semilla.
+Indicad el **Nombre de la simulación** y el número de **Repeticiones**, de 1 a 20.
+**Simular** ejecuta los ajustes visibles y guarda las salidas bajo ese nombre.
+Con una repetición se usa la semilla inicial. Con varias se usan también
+las semillas consecutivas. Cada ejecución recalcula el enlace con su semilla.
 
 ## Interfaz de usuario
 
@@ -246,13 +247,17 @@ mantiene el programa en ejecución y el navegador muestra la interfaz.
 Las etapas del transmisor y el receptor avanzan de izquierda a derecha. Los
 campos específicos se habilitan según los algoritmos elegidos. El botón
 **Restablecer parámetros** recupera los ajustes iniciales, la fuente de texto
-de ejemplo, las repeticiones y los límites.
+de ejemplo, la semilla inicial y el número de repeticiones.
 
-**Resultados** reúne la reconstrucción, las métricas y el diagnóstico. En
-una serie se muestran las medias y los valores por semilla. Seleccionar una
-semilla permite inspeccionar su reconstrucción y sus gráficas. **Ensayos**
-permite nombrar y guardar la última simulación, cargarla, compararla o
-descargarla. **Guía** contiene el manual y cada campo tiene una ayuda **?**.
+**Resultados** abre la simulación recién guardada y permite elegir otra por su
+nombre. La reconstrucción, las métricas y todas las gráficas se ven al recorrer
+la página. En una serie se muestran las medias y los valores por semilla. El
+selector de semilla cambia el detalle mostrado para esa serie.
+
+En **Simulaciones realizadas**, pulsa un nombre para abrir sus resultados.
+Usa las casillas para cargar ajustes, descargar un ZIP o eliminar
+simulaciones. **Guía** muestra el manual completo y cada campo tiene una
+ayuda **?**.
 
 ## Métricas de evaluación
 
@@ -463,7 +468,8 @@ en el historial. No se sobrescriben ensayos. La descarga ZIP contiene lo mismo
 que la carpeta local. La variable `TDI_RESULTS_DIR` permite cambiar el directorio
 del historial antes de arrancar la app.
 
-Desde la pestaña Ensayos se puede cargar fuente y configuración y retransmitir.
+Desde **Simulaciones realizadas** se puede cargar la fuente y la configuración
+para volver a simular.
 Para repetir desde consola:
 
 ```text
@@ -498,20 +504,19 @@ Guarda los ensayos individuales en el historial y un resumen CSV/PNG/PDF bajo
 1 y 3 retransmisiones. Utiliza un enlace plano, QPSK y Hamming. Las medias son
 descriptivas; deben repetirse en otros canales y condiciones antes de generalizar.
 
-## Simulación y ensayos guardados
+## Gestión de simulaciones
 
-Ambos botones ejecutan los ajustes visibles. El número de repeticiones y los
-límites se aplican al pulsar **Simular varias semillas**. Por ejemplo, una
-semilla inicial de 101 y tres repeticiones usan 101, 102 y 103. Se comparan
-las medias observadas de PER, tasa útil y latencia con los límites. El
-desglose por semilla se puede descargar en CSV desde **Resultados**.
+Con semilla inicial 101 y tres repeticiones, **Simular** usa 101, 102 y 103.
+En **Resultados** se puede descargar en CSV el desglose por semilla y consultar
+las medias de PER, tasa útil y latencia. Contrastad esas métricas con los
+objetivos de vuestro caso.
 
-El panel guarda archivos al pulsar **Guardar última simulación** e indicar
-un nombre. Una serie cuenta como un ensayo. Su ZIP incluye el resumen y
-las salidas de cada semilla. Las carpetas de versiones anteriores pueden
-aparecer bajo el nombre «Repetición de una serie anterior». Eliminar un
-ensayo lo mueve a la carpeta `.papelera` dentro del directorio de resultados.
-Se puede deshacer la última eliminación desde la pestaña **Ensayos**.
+Cada clic en **Simular** guarda una simulación con el nombre indicado. En una
+serie, el ZIP incluye el resumen y las salidas de cada semilla. Las carpetas de
+versiones anteriores pueden aparecer como «Repetición de una serie anterior».
+En **Simulaciones realizadas**, **Eliminar seleccionadas** mueve las filas
+marcadas a la carpeta `.papelera` dentro del directorio de resultados.
+**Deshacer eliminación** restaura el último conjunto eliminado.
 
 La herramienta de línea de comandos guarda cada ejecución y el resumen
 en `resultados/proyecto_final/evaluaciones/`.

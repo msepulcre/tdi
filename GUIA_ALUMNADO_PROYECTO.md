@@ -38,11 +38,12 @@ selecciona de manera independiente. La información auxiliar de compresión perm
 frecuencias necesarias para decodificar. Se genera automáticamente y su coste
 se transmite y contabiliza. El retorno actúa sobre la trama pendiente de confirmación.
 
-En **Configuración del sistema** se puede simular una transmisión con la
-semilla inicial o repetir los ajustes visibles con varias semillas. La
-reconstrucción, las gráficas y el resumen se consultan en **Resultados**.
-En **Ensayos** se pueden guardar con nombre, comparar, descargar y eliminar
-las simulaciones. El signo **?** explica cada campo. **Guía** contiene el manual.
+En **Configuración del sistema**, indica la semilla inicial, el número de
+repeticiones y un nombre. **Simular** ejecuta y guarda la simulación.
+Elige su nombre en **Resultados** para consultar la reconstrucción, las
+métricas y las gráficas. En **Simulaciones realizadas** puedes abrir, descargar
+o eliminar simulaciones guardadas. El signo **?** explica cada campo y
+**Guía** muestra el manual completo.
 
 ## Métricas
 
