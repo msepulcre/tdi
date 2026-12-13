@@ -90,6 +90,9 @@ def test_gui_saves_named_simulations_and_opens_results(tmp_path,monkeypatch):
     assert at.session_state['result_folder']==first
     assert not (first/'evaluacion.json').exists()
     assert json.loads((first/'configuracion.json').read_text(encoding='utf-8'))['config']['seed']==101
+    for stem in ('amplitud','ber_etapas','per_intentos'):
+        assert (first/f'{stem}.png').read_bytes().startswith(b'\x89PNG')
+        assert (first/f'{stem}.pdf').read_bytes().startswith(b'%PDF')
 
     at.session_state['section']='Configuración del sistema'
     at.run()
@@ -108,12 +111,18 @@ def test_gui_saves_named_simulations_and_opens_results(tmp_path,monkeypatch):
     assert json.loads((second/'configuracion.json').read_text(encoding='utf-8'))['config']['seed']==102
     metric = {m.label:m.value for m in at.metric}
     assert metric['Reconstrucción exacta'].endswith(' de 2')
+    assert all(m.proto.show_border for m in at.metric)
     assert {'BER por semilla','Error de paquete','Coste de transmisión'} <= {h.value for h in at.subheader}
+    for stem in ('ber_semillas','per_semillas','coste_semillas'):
+        assert (saved/f'{stem}.png').read_bytes().startswith(b'\x89PNG')
+        assert (saved/f'{stem}.pdf').read_bytes().startswith(b'%PDF')
+    (second/'amplitud.png').unlink()
     at.selectbox(key=f'seed_{saved.name}').select(102).run()
     assert not at.exception
     assert not at.error
     assert any('Semilla 102 ·' in caption.value for caption in at.caption)
     assert any(heading.value=='Distribución de amplitud' for heading in at.subheader)
+    assert (second/'amplitud.png').read_bytes().startswith(b'\x89PNG')
     at.selectbox(key='result_folder').select(first).run()
     assert not at.exception
     assert not at.error

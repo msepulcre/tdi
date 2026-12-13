@@ -256,6 +256,9 @@ La vista conjunta muestra la BER, la PER y el coste por semilla, además de las
 métricas del conjunto. La vista individual incluye la reconstrucción, la
 constelación, la distribución de amplitud, el aprendizaje y la entrega. El signo
 **?** junto a cada gráfica explica cómo interpretarla.
+Las gráficas del panel son los PNG guardados en la carpeta de la simulación.
+El ZIP incluye esos PNG y sus versiones PDF. Al consultar una simulación
+anterior, el panel completa las figuras que faltan a partir de sus datos guardados.
 
 En **Simulaciones realizadas**, pulsa un nombre para abrir sus resultados.
 Usa las casillas para cargar ajustes, descargar un ZIP o eliminar
@@ -465,6 +468,8 @@ Cada guardado crea una carpeta nueva bajo `resultados/proyecto_final/`:
 | `original.txt`, `recibido.txt` o imágenes | Visualización de fuente y destino |
 | `recibido.bin`, `bytes_entregados.npy` | Datos y máscara de bytes entregados al destino |
 | `entrega.png`, `entrega.pdf` | Intentos por paquete y coste de datos/pilotos/guardas/retorno/espera |
+| `amplitud.*`, `ber_etapas.*`, `per_intentos.*` | Distribución de amplitud, BER antes y después de FEC y error de paquete antes y después de retransmitir |
+| `ber_semillas.*`, `per_semillas.*`, `coste_semillas.*` | Figuras de la serie por semilla, en la carpeta principal de la simulación |
 | `codigo/`, `entorno.json` | Instantánea del código, hashes, commit y versiones |
 | `experimento.json` | Estado completo, fecha, etiqueta y supuestos |
 

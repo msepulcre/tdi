@@ -19,6 +19,8 @@ from PIL import Image
 from .config import LinkConfig
 from .sources import Source
 from .modulation import constellation
+from .diagnostic_plots import save_run_plots,save_series_plots
+from .result_views import aggregate_metrics,run_metrics
 
 
 def write_json(path,value):
@@ -137,7 +139,7 @@ def code_provenance(root, destination):
         except (OSError,subprocess.CalledProcessError):
             return None
     packages = {}
-    for name in ('numpy','scipy','matplotlib','Pillow','streamlit','altair','scikit-dsp-comm','reedsolo'):
+    for name in ('numpy','scipy','matplotlib','Pillow','streamlit','scikit-dsp-comm','reedsolo'):
         try:
             packages[name] = version(name)
         except PackageNotFoundError:
@@ -185,6 +187,8 @@ def save_experiment(result, base, label='ensayo', *, series=None):
         fig.savefig(staging/f'{title}.png',dpi=180)
         fig.savefig(staging/f'{title}.pdf')
         plt.close(fig)
+    metrics = run_metrics(staging)
+    save_run_plots(staging,result.config.seed,metrics,result.constellation[:,1:3])
     root = Path(__file__).resolve().parents[2]
     provenance = code_provenance(root,staging/'codigo')
     write_json(staging/'entorno.json',provenance)
@@ -192,14 +196,17 @@ def save_experiment(result, base, label='ensayo', *, series=None):
     if series is not None:
         report, rows, results = series
         summary_rows = []
+        run_stats = {}
         for index, (row, run) in enumerate(zip(rows, results)):
             relative = '.'
             if index:
                 folder = save_experiment(run, staging/'repeticiones', f'semilla_{run.config.seed}')
                 relative = folder.relative_to(staging).as_posix()
+            run_stats[run.config.seed] = run_metrics(staging/relative) if index else metrics
             summary_rows.append({**row, 'carpeta':relative})
         write_csv(staging/'ensayos.csv',summary_rows)
         write_json(staging/'evaluacion.json',report)
+        save_series_plots(staging,run_stats,aggregate_metrics(list(run_stats.values()))['ber_after_fec'])
     write_json(staging/'experimento.json',{'schema':3,'label':label,'saved_at':now.isoformat(),
          'runs':1 if series is None else len(series[2]),
          'status':'complete','scatter_note':'Hasta 10000 muestras iniciales; resto de métricas usa todos los datos.',

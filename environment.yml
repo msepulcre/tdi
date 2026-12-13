@@ -11,7 +11,6 @@ dependencies:
   - pytest
   - pillow
   - streamlit
-  - altair
   - pip
   - pip:
       - scikit-dsp-comm==2.1.2

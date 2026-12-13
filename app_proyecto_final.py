@@ -7,7 +7,6 @@ import json
 import os
 from pathlib import Path
 import zipfile
-import altair as alt
 import numpy as np
 from PIL import Image
 import streamlit as st
@@ -17,6 +16,7 @@ from tdi.final_project.simulation import simulate
 from tdi.final_project.reporting import (save_experiment,load_experiment,list_experiments,
                                          trash_experiment)
 from tdi.final_project.evaluation import simulate_series
+from tdi.final_project.diagnostic_plots import save_run_plots,save_series_plots
 from tdi.final_project.help_text import FIELD_HELP,UI_HELP
 from tdi.final_project.result_views import aggregate_metrics,run_metrics,saved_runs
 
@@ -51,6 +51,8 @@ st.html('''<style>
 .st-key-resultados_contenido [data-testid="stHeading"] h3 {line-height:1.35;padding:0!important;}
 .st-key-resultados_contenido [data-testid="stImage"] {padding-top:.35rem;}
 .st-key-resultados_contenido [data-testid="stMetricLabel"] p {white-space:normal;}
+.st-key-resultados_contenido [data-testid="stMetricLabel"] {min-height:2.4em;justify-content:flex-start;gap:.3rem;}
+.st-key-resultados_contenido [data-testid="stMetric"] {padding:.5rem .55rem!important;}
 .st-key-resultados_contenido [data-testid="stMetricValue"] {font-variant-numeric:tabular-nums;}
 .st-key-panel_enlace [data-testid="stVerticalBlock"] {gap:.14rem;}
 .st-key-panel_enlace [data-testid="stHorizontalBlock"] {gap:.4rem;}
@@ -437,77 +439,26 @@ def show_metrics(metrics, runs):
         ('Latencia (símbolos)',f"{metrics['mean_packet_latency_symbols']:.0f}",'latency'),
         ('Reconstrucción exacta',exact,'exact'),
     )
-    with st.grid(columns='auto',min_column_width=130,gap='small'):
+    with st.grid(columns='auto',min_column_width=175,gap='small'):
         for label,value,help_key in labels:
-            st.metric(label,value,help=UI_HELP[help_key])
+            st.metric(label,value,help=UI_HELP[help_key],border=True,height=88)
 
 
-def show_ber(rows, combined=None):
-    ymax = min(1,max(.001,1.08*max(row['BER'] for row in rows)))
-    points = alt.Chart(alt.Data(values=rows)).mark_point(filled=True,size=85).encode(
-        x=alt.X('Semilla:N',sort=None,axis=alt.Axis(labelAngle=0)),
-        y=alt.Y('BER:Q',title='Fracción de bits',scale=alt.Scale(domain=[0,ymax]),
-                axis=alt.Axis(format='.2~g',tickCount=4)),
-        color=alt.Color('Etapa:N',legend=alt.Legend(orient='bottom',title=None)),
-        xOffset=alt.XOffset('Etapa:N',sort=['Antes de FEC','Después de FEC']),
-        tooltip=['Semilla:N','Etapa:N',alt.Tooltip('BER:Q',format='.4g'),
-                 'Errores:Q','Bits comparados:Q'],
-    )
-    if combined is not None:
-        line = alt.Chart(alt.Data(values=[{'BER':combined}])).mark_rule(
-            strokeDash=[6,4],color='#415a70').encode(y='BER:Q')
-        points = points+line
-    st.altair_chart(points.properties(height=245),width='stretch')
+def show_plot(folder, filename, title, help_key):
+    st.subheader(title,anchor=False,help=UI_HELP[help_key])
+    st.image(str(folder/f'{filename}.png'),width='stretch')
 
 
-def ber_rows(runs):
-    return [{'Semilla':str(seed),'Etapa':label,'BER':metrics[f'ber_{stage}_fec'],
-             'Errores':metrics[f'errors_{stage}_fec'],'Bits comparados':metrics[f'bits_{stage}_fec']}
-            for seed,metrics in runs.items()
-            for stage,label in (('before','Antes de FEC'),('after','Después de FEC'))]
-
-
-def show_packet_errors(runs):
-    rows = [{'Semilla':str(seed),'Momento':label,'PER':metrics[key]/metrics['packets']}
-            for seed,metrics in runs.items()
-            for label,key in (('Primer intento','first_attempt_incorrect'),('Al finalizar','incorrect_packets'))]
-    bars = alt.Chart(alt.Data(values=rows)).encode(
-        x=alt.X('Semilla:N',sort=None,axis=alt.Axis(labelAngle=0)),
-        y=alt.Y('PER:Q',axis=alt.Axis(format='%'),scale=alt.Scale(domain=[0,1])),
-        xOffset=alt.XOffset('Momento:N',sort=['Primer intento','Al finalizar']),
-        color=alt.Color('Momento:N',legend=alt.Legend(orient='bottom',title=None)),
-        tooltip=['Semilla:N','Momento:N',alt.Tooltip('PER:Q',format='.1%')],
-    )
-    chart = bars.mark_bar()+bars.mark_tick(size=12,thickness=2)
-    st.altair_chart(chart.properties(height=245),width='stretch')
-
-
-def show_resource_cost(runs):
-    costs = (('Datos','data_symbols'),('Pilotos','pilot_symbols'),('Guardas','guard_symbols'),
-             ('ACK/NACK','feedback_channel_uses'),('Espera','turnaround_channel_uses'))
-    rows = [{'Semilla':str(seed),'Recurso':label,'Símbolos':metrics.get(key,0)}
-            for seed,metrics in runs.items() for label,key in costs]
-    chart = alt.Chart(alt.Data(values=rows)).mark_bar().encode(
-        x=alt.X('Semilla:N',sort=None,axis=alt.Axis(labelAngle=0)),
-        y=alt.Y('Símbolos:Q',title='Períodos de símbolo',stack='zero'),
-        color=alt.Color('Recurso:N',legend=alt.Legend(orient='bottom',title=None)),
-        tooltip=['Semilla:N','Recurso:N','Símbolos:Q'],
-    )
-    st.altair_chart(chart.properties(height=245),width='stretch')
-
-
-def show_series(runs, metrics):
+def show_series(folder,runs,metrics):
+    save_series_plots(folder,runs,metrics['ber_after_fec'])
     st.caption('Para consultar constelaciones, entrenamiento o reconstrucción, elige una semilla.')
-    ber, packets, cost = st.columns(3)
-    with ber:
-        st.subheader('BER por semilla',anchor=False,help=UI_HELP['series_ber'])
-        show_ber(ber_rows(runs),metrics['ber_after_fec'])
-    with packets:
-        st.subheader('Error de paquete',anchor=False,help=UI_HELP['packet_errors_plot'])
-        show_packet_errors(runs)
-    with cost:
-        st.subheader('Coste de transmisión',anchor=False,help=UI_HELP['cost_plot'])
-        show_resource_cost(runs)
+    for column,plot in zip(st.columns(3),(
+        ('ber_semillas','BER por semilla','series_ber'),
+        ('per_semillas','Error de paquete','packet_errors_plot'),
+        ('coste_semillas','Coste de transmisión','cost_plot'),
+    )):
+        with column:
+            show_plot(folder,*plot)
 
     st.subheader('Desglose por semilla',anchor=False)
     rows = [{'Semilla':seed,'Errores tras FEC':m['errors_after_fec'],'Bits tras FEC':m['bits_after_fec'],
@@ -540,35 +491,8 @@ def show_series(runs, metrics):
         st.dataframe(summary,hide_index=True)
 
 
-def show_amplitude(folder):
-    samples = np.genfromtxt(folder/'constelacion.csv',delimiter=',',names=True,
-                            encoding='utf-8-sig',ndmin=1)
-    received = np.hypot(samples['rx_i'],samples['rx_q'])
-    equalized = np.hypot(samples['eq_i'],samples['eq_q'])
-    finite = np.isfinite(received)&np.isfinite(equalized)
-    if not finite.any():
-        st.caption('Esta ejecución no contiene muestras finitas de amplitud.')
-        return
-    received,equalized = received[finite],equalized[finite]
-    limit = max(received.max(),equalized.max(),1)
-    edges = np.linspace(0,limit,31)
-    width = edges[1]-edges[0]
-    rows = [{'Etapa':label,'Desde':float(left),'Hasta':float(right),'Densidad':int(count)/(len(values)*width)}
-            for label,values in (('Antes de ecualizar',received),('Después de ecualizar',equalized))
-            for left,right,count in zip(edges,edges[1:],np.histogram(values,bins=edges)[0])]
-    chart = alt.Chart(alt.Data(values=rows)).mark_bar(opacity=.55).encode(
-        x=alt.X('Desde:Q',bin='binned',title='Amplitud |I + jQ|'),
-        x2='Hasta:Q',
-        y=alt.Y('Densidad:Q',title='Densidad estimada',stack=None),
-        color=alt.Color('Etapa:N',legend=alt.Legend(orient='bottom',title=None)),
-        tooltip=['Etapa:N',alt.Tooltip('Desde:Q',format='.3f'),alt.Tooltip('Hasta:Q',format='.3f'),
-                 alt.Tooltip('Densidad:Q',format='.3f')],
-    )
-    st.altair_chart(chart.properties(height=245),width='stretch')
-
-
 def show_run(source,cfg,run_folder,seed,metrics):
-
+    save_run_plots(run_folder,seed,metrics)
     st.subheader('Reconstrucción',anchor=False,help=UI_HELP['reconstruction'])
     original, received = st.columns(2)
     if source.kind=='text':
@@ -584,27 +508,23 @@ def show_run(source,cfg,run_folder,seed,metrics):
     if metrics.get('diverged_chunks',0) or metrics.get('calibration_failed_chunks',0):
         st.warning('Hay entrenamientos divergentes o calibraciones inválidas. Revisa los parámetros del receptor.')
 
-    for filename,title,help_key,side_title,side_help,side in (
-        ('constelacion','Constelación','constellation_plot','Distribución de amplitud','amplitude_plot',
-         lambda:show_amplitude(run_folder)),
-        ('errores','Errores y aprendizaje','learning_plot','BER por etapa','ber_by_stage',
-         lambda:show_ber(ber_rows({seed:metrics}))),
-        ('entrega','Entrega y coste','delivery_plot','Error de paquete','packet_errors_plot',
-         lambda:show_packet_errors({seed:metrics})),
+    for original,detail in (
+        (('constelacion','Constelación','constellation_plot'),
+         ('amplitud','Distribución de amplitud','amplitude_plot')),
+        (('errores','Errores y aprendizaje','learning_plot'),
+         ('ber_etapas','BER por etapa','ber_by_stage')),
+        (('entrega','Entrega y coste','delivery_plot'),
+         ('per_intentos','Error de paquete','packet_errors_plot')),
     ):
-        figure = run_folder/f'{filename}.png'
-        if figure.is_file():
-            main,detail = st.columns([2,1],gap='medium')
+        if (run_folder/f'{original[0]}.png').is_file():
+            main,side = st.columns([2,1],gap='medium')
             with main:
-                st.subheader(title,anchor=False,help=UI_HELP[help_key])
-                st.image(str(figure),width='stretch')
-            with detail:
-                st.subheader(side_title,anchor=False,help=UI_HELP[side_help])
-                side()
+                show_plot(run_folder,*original)
+            with side:
+                show_plot(run_folder,*detail)
 
     if (run_folder/'imagen.png').is_file():
-        st.subheader('Imagen y diferencia',anchor=False,help=UI_HELP['image_difference'])
-        st.image(str(run_folder/'imagen.png'),width='stretch')
+        show_plot(run_folder,'imagen','Imagen y diferencia','image_difference')
 
     st.subheader('Canal estimado',anchor=False,help=UI_HELP['channel_plot'])
     last = None
@@ -649,7 +569,7 @@ def show_results(folder,controls):
             runs = {value:run_metrics(path) for value,path in paths.items()}
             totals = aggregate_metrics(list(runs.values()))
             show_metrics(totals,list(runs.values()))
-            show_series(runs,totals)
+            show_series(folder,runs,totals)
         else:
             folder = paths[seed]
             metrics = run_metrics(folder)
