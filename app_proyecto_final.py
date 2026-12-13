@@ -51,9 +51,13 @@ st.html('''<style>
 .st-key-resultados_contenido [data-testid="stHeading"] h3 {line-height:1.35;padding:0!important;}
 .st-key-resultados_contenido [data-testid="stImage"] {padding-top:.35rem;}
 .st-key-resultados_contenido [data-testid="stMetricLabel"] p {white-space:normal;}
-.st-key-resultados_contenido [data-testid="stMetricLabel"] {min-height:2.4em;justify-content:flex-start;gap:.3rem;}
-.st-key-resultados_contenido [data-testid="stMetric"] {padding:.5rem .55rem!important;}
-.st-key-resultados_contenido [data-testid="stMetricValue"] {font-variant-numeric:tabular-nums;}
+.st-key-resultados_contenido [data-testid="stMetricLabel"] {
+ display:flex;align-items:flex-start;justify-content:flex-start;gap:.3rem;
+ min-height:2.4em;}
+.st-key-resultados_contenido [data-testid="stMetric"] {
+ padding:.55rem .7rem;box-sizing:border-box;height:100%;}
+.st-key-resultados_contenido [data-testid="stMetric"] > div {padding:0;}
+.st-key-resultados_contenido [data-testid="stMetricValue"] {padding:0;font-variant-numeric:tabular-nums;}
 .st-key-panel_enlace [data-testid="stVerticalBlock"] {gap:.14rem;}
 .st-key-panel_enlace [data-testid="stHorizontalBlock"] {gap:.4rem;}
 .st-key-panel_enlace [data-testid="stWidgetLabel"] {margin:0;min-height:.91rem;line-height:.95rem;}
@@ -441,24 +445,22 @@ def show_metrics(metrics, runs):
     )
     with st.grid(columns='auto',min_column_width=175,gap='small'):
         for label,value,help_key in labels:
-            st.metric(label,value,help=UI_HELP[help_key],border=True,height=88)
+            st.metric(label,value,help=UI_HELP[help_key],border=True)
 
 
-def show_plot(folder, filename, title, help_key):
-    st.subheader(title,anchor=False,help=UI_HELP[help_key])
-    st.image(str(folder/f'{filename}.png'),width='stretch')
+def show_plot_row(folder, title, filenames, help_keys, widths):
+    help_text = '\n\n'.join(UI_HELP[key] for key in help_keys)
+    st.subheader(title,anchor=False,help=help_text)
+    for column,filename in zip(st.columns(widths,gap='medium'),filenames):
+        column.image(str(folder/f'{filename}.png'),width='stretch')
 
 
 def show_series(folder,runs,metrics):
     save_series_plots(folder,runs,metrics['ber_after_fec'])
     st.caption('Para consultar constelaciones, entrenamiento o reconstrucción, elige una semilla.')
-    for column,plot in zip(st.columns(3),(
-        ('ber_semillas','BER por semilla','series_ber'),
-        ('per_semillas','Error de paquete','packet_errors_plot'),
-        ('coste_semillas','Coste de transmisión','cost_plot'),
-    )):
-        with column:
-            show_plot(folder,*plot)
+    show_plot_row(folder,'BER, error de paquete y coste por semilla',
+                  ('ber_semillas','per_semillas','coste_semillas'),
+                  ('series_ber','packet_errors_plot','cost_plot'),[1,1,1])
 
     st.subheader('Desglose por semilla',anchor=False)
     rows = [{'Semilla':seed,'Errores tras FEC':m['errors_after_fec'],'Bits tras FEC':m['bits_after_fec'],
@@ -508,23 +510,19 @@ def show_run(source,cfg,run_folder,seed,metrics):
     if metrics.get('diverged_chunks',0) or metrics.get('calibration_failed_chunks',0):
         st.warning('Hay entrenamientos divergentes o calibraciones inválidas. Revisa los parámetros del receptor.')
 
-    for original,detail in (
-        (('constelacion','Constelación','constellation_plot'),
-         ('amplitud','Distribución de amplitud','amplitude_plot')),
-        (('errores','Errores y aprendizaje','learning_plot'),
-         ('ber_etapas','BER por etapa','ber_by_stage')),
-        (('entrega','Entrega y coste','delivery_plot'),
-         ('per_intentos','Error de paquete','packet_errors_plot')),
+    for title,filenames,help_keys in (
+        ('Constelación y distribución de amplitud',('constelacion','amplitud'),
+         ('constellation_plot','amplitude_plot')),
+        ('Errores y aprendizaje',('errores','ber_etapas'),('learning_plot','ber_by_stage')),
+        ('Entrega, coste y error de paquete',('entrega','per_intentos'),
+         ('delivery_plot','packet_errors_plot')),
     ):
-        if (run_folder/f'{original[0]}.png').is_file():
-            main,side = st.columns([2,1],gap='medium')
-            with main:
-                show_plot(run_folder,*original)
-            with side:
-                show_plot(run_folder,*detail)
+        if (run_folder/f'{filenames[0]}.png').is_file():
+            show_plot_row(run_folder,title,filenames,help_keys,[2,1])
 
     if (run_folder/'imagen.png').is_file():
-        show_plot(run_folder,'imagen','Imagen y diferencia','image_difference')
+        st.subheader('Imagen y diferencia',anchor=False,help=UI_HELP['image_difference'])
+        st.image(str(run_folder/'imagen.png'),width='stretch')
 
     st.subheader('Canal estimado',anchor=False,help=UI_HELP['channel_plot'])
     last = None

@@ -112,7 +112,7 @@ def test_gui_saves_named_simulations_and_opens_results(tmp_path,monkeypatch):
     metric = {m.label:m.value for m in at.metric}
     assert metric['Reconstrucción exacta'].endswith(' de 2')
     assert all(m.proto.show_border for m in at.metric)
-    assert {'BER por semilla','Error de paquete','Coste de transmisión'} <= {h.value for h in at.subheader}
+    assert any(h.value=='BER, error de paquete y coste por semilla' for h in at.subheader)
     for stem in ('ber_semillas','per_semillas','coste_semillas'):
         assert (saved/f'{stem}.png').read_bytes().startswith(b'\x89PNG')
         assert (saved/f'{stem}.pdf').read_bytes().startswith(b'%PDF')
@@ -121,7 +121,7 @@ def test_gui_saves_named_simulations_and_opens_results(tmp_path,monkeypatch):
     assert not at.exception
     assert not at.error
     assert any('Semilla 102 ·' in caption.value for caption in at.caption)
-    assert any(heading.value=='Distribución de amplitud' for heading in at.subheader)
+    assert any(h.value=='Constelación y distribución de amplitud' for h in at.subheader)
     assert (second/'amplitud.png').read_bytes().startswith(b'\x89PNG')
     at.selectbox(key='result_folder').select(first).run()
     assert not at.exception
