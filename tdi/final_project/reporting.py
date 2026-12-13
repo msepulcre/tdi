@@ -123,7 +123,8 @@ def code_provenance(root, destination):
                                     'experiments/generar_manual.py','docs/manual_proyecto_final.html',
                                     'PROYECTO_FINAL.md','docs/cadena_proyecto_final.svg',
                                     'docs/unidades_proyecto_final.svg','requirements-proyecto-final.txt',
-                                    'datos/proyecto_final/telemetria_prueba.csv') if (root/name).exists()]
+                                    'datos/proyecto_final/telemetria_prueba.csv',
+                                    'datos/proyecto_final/quijote_prueba.txt') if (root/name).exists()]
     hashes = {}
     for path in files:
         relative = path.relative_to(root)

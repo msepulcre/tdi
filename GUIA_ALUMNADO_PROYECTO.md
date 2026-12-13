@@ -54,22 +54,28 @@ copia útil al numerador; todos sus intentos cuentan en la duración.
 
 Se estudian también errores de bit, paquetes incorrectos o perdidos, latencia,
 error de entrenamiento y reconstrucción de imagen. El guion define cada métrica
-y su anexo desarrolla un cálculo numérico completo.
+y su anexo desarrolla un cálculo numérico completo. Para comprobar los límites
+se usan las medias de **Medias y dispersión entre semillas** en **Resultados**.
+El resumen conjunto calcula los cocientes a partir de los totales.
 
 ## Casos de estudio
 
-- **A. Transmisión de mensajes mediante un enlace satelital:** texto común,
-  canal `[1, 0.35+0.15j]`, Es/N0=8, 10 y 12 dB. En cada condición:
-  PER media ≤0.10, tasa útil ≥0.20 bits originales/período y latencia media
-  por paquete ≤6000 períodos. Confirmación 16; espera 32.
-- **B. Transmisión de imágenes en un canal desconocido:** carta RGB de 64×64,
-  canales oculto fijo y lento a 10 dB. En cada condición: PER media ≤0.10,
-  tasa útil ≥0.25 y latencia media ≤6000. Confirmación 16; espera 32.
-  Se caracteriza el receptor y se realiza un ensayo adicional con EPA o EVA.
+- **A. Transmisión de mensajes mediante un enlace satelital.** Seleccionad
+  **Quijote de prueba**. Canal `[1, 0.35+0.15j]` y Es/N0 de 8 y 12 dB.
+  PER media ≤0.10, tasa útil media ≥0.55 bits originales/período y latencia
+  media por paquete ≤6000 períodos en cada condición.
+- **B. Transmisión de imágenes en un canal desconocido.** Seleccionad
+  **Imagen de ejemplo**, carta RGB de 64×64.
+  Canales oculto fijo y lento a 10 dB. En cada condición: PER media ≤0.10,
+  tasa útil media ≥0.45 y latencia media ≤6000. Se caracteriza el receptor.
+  La prueba adicional con EPA o EVA es voluntaria.
 - **C. Transmisión de telemetría con retorno retardado:** tabla de 96 registros,
   1668 bytes, seleccionable como **Telemetría de ejemplo**. Canal plano a 8 dB;
   confirmación 16 y espera de 32 o 2048. CRC y 0–3 retransmisiones.
-  En cada condición: PER media ≤0.05, tasa útil ≥0.35 y latencia media ≤6500.
+  En cada condición: PER media ≤0.05, tasa útil media ≥0.45 y latencia media ≤6500.
+
+Los tres casos utilizan CRC/ARQ con hasta tres retransmisiones permitidas.
+En A y B se cobra un ACK/NACK de 16 períodos y una espera de 32 por intento.
 
 Las fuentes, modelos y valores impuestos por cada caso se mantienen durante la
 comparación. Las fuentes comunes están en `datos/proyecto_final/`.
@@ -79,11 +85,11 @@ comparación. Las fuentes comunes están en `datos/proyecto_final/`.
 Se comparan al menos tres configuraciones completas por caso. Se realiza una
 comparación controlada de dos parámetros, un análisis de la aportación de un
 bloque y el dimensionado de un parámetro de coste. Se estudian como mínimo
-8 configuraciones distintas en A, 10 en B y 8 en C, reutilizables entre análisis.
+ocho configuraciones distintas por caso, reutilizables entre análisis.
 Los cambios de semilla o de campos inactivos no aumentan el recuento.
 
 Se usan 101–103 para el estudio de configuraciones y 901–905 para validar la
-selección final en cada condición. Un cambio posterior requiere declarar el
+selección final en cada una de las dos condiciones. Un cambio posterior requiere declarar el
 rediseño y utilizar semillas nuevas. Se conserva fuente, configuración,
 recuentos, semillas y archivos de resultados.
 

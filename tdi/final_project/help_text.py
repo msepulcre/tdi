@@ -42,7 +42,7 @@ UI_HELP = {
     'reset': 'Restaura la fuente de texto de ejemplo, los parámetros del enlace, la semilla inicial y las repeticiones.',
     'run': 'Ejecuta los ajustes visibles tantas veces como indique Repeticiones y guarda todas las salidas juntas con el nombre indicado.',
     'result_seed': 'Todas las semillas muestra métricas conjuntas y compara las repeticiones. Elige una semilla para consultar su reconstrucción, sus constelaciones y su entrenamiento.',
-    'source': 'Texto usa bytes UTF-8. Imagen de ejemplo es una carta RGB de 64×64 (12288 bytes). Telemetría de ejemplo carga los 96 registros CSV sintéticos del caso C (1668 bytes), como texto completo. Cargar imagen transmite píxeles RGB, sin el contenedor PNG/JPEG. Una fuente cargada recupera exactamente los bytes del ensayo guardado.',
+    'source': 'Texto usa bytes UTF-8. Quijote de prueba usa los 1424 bytes del archivo del caso A. Imagen de ejemplo es la carta RGB de 64×64 del caso B (12288 bytes). Telemetría de ejemplo carga los 96 registros CSV del caso C (1668 bytes). Cargar imagen transmite píxeles RGB, sin el contenedor PNG/JPEG.',
     'text': 'Contenido UTF-8 que realmente se transmitirá al elegir Texto; caracteres acentuados pueden ocupar varios bytes. El visor sustituye secuencias inválidas y usa ? para bloques no entregados.',
     'upload': 'Selecciona PNG, JPEG o BMP y elige Cargar imagen como fuente. Se convierte a RGB uint8 y se transmiten tres bytes por píxel. Límite de fuente: 262144 bytes; reduce la resolución de imágenes grandes antes de cargarlas.',
     'reconstruction': 'La reconstrucción corresponde a la semilla seleccionada. Los borrados aparecen como ? en texto o en gris en la imagen. Un paquete decodificable puede mostrarse con errores en el modo Visualizar.',

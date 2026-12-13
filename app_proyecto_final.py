@@ -210,7 +210,7 @@ with setup, st.container(key='panel_enlace'):
         [1.70, .83, 1.12, 1.27, .86, 1, 1], gap='small')
     with source_col:
         block('T1 Fuente de información')
-        choices = ['Texto','Imagen de ejemplo','Telemetría de ejemplo','Cargar imagen']
+        choices = ['Texto','Quijote de prueba','Imagen de ejemplo','Telemetría de ejemplo','Cargar imagen']
         if 'loaded_source' in st.session_state:
             choices.insert(0,SOURCE_FROM_TRIAL)
         source_choice = st.selectbox('Fuente', choices, key='src_kind', help=UI_HELP['source'])
@@ -385,8 +385,10 @@ with setup, st.container(key='panel_enlace'):
                 data = text_source(text)
             elif source_choice=='Imagen de ejemplo':
                 data = demo_image()
-            elif source_choice=='Telemetría de ejemplo':
-                data = text_source((ROOT/'datos/proyecto_final/telemetria_prueba.csv').read_text(encoding='utf-8'))
+            elif source_choice in ('Quijote de prueba','Telemetría de ejemplo'):
+                filename = {'Quijote de prueba':'quijote_prueba.txt',
+                            'Telemetría de ejemplo':'telemetria_prueba.csv'}[source_choice]
+                data = text_source((ROOT/'datos/proyecto_final'/filename).read_bytes().decode('utf-8'))
             else:
                 if uploaded is None:
                     raise ValueError('Selecciona una imagen')

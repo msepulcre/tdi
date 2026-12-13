@@ -51,7 +51,7 @@ Cada apartado describe una función del diagrama, su entrada, su salida y las de
 ### Fuente de información (T1)
 La entrada es un texto, una imagen o una tabla de telemetría. La salida es una **cadena de bytes**, todavía sin dividir en paquetes. El texto y el CSV se representan en UTF-8. Una imagen se convierte en píxeles RGB de un byte por componente, en orden R, G, B y por filas; se transmiten sus píxeles, no el contenedor PNG o JPEG. El tipo y las dimensiones de la fuente se conservan para representarla en el destino.
 
-Se puede seleccionar Texto, Imagen de ejemplo, Telemetría de ejemplo, Cargar imagen o la fuente de un ensayo cargado. Para el caso A, abrid `quijote_prueba.txt`, copiad su contenido completo en **Texto a transmitir** y seleccionad Texto. Comprobad los 1424 bytes. En B, Imagen de ejemplo reproduce la carta RGB proporcionada; en C, Telemetría de ejemplo carga los 1668 bytes del CSV. Las fuentes impuestas en cada caso deben conservarse.
+Podéis seleccionar **Texto**, **Quijote de prueba**, **Imagen de ejemplo**, **Telemetría de ejemplo**, **Cargar imagen** o recuperar la fuente de una simulación guardada. **Quijote de prueba** carga los 1424 bytes del caso A. **Imagen de ejemplo** reproduce la carta RGB del caso B y **Telemetría de ejemplo** carga los 1668 bytes del CSV del caso C.
 
 ### Paquetización (T2)
 La entrada es la secuencia completa de N bytes. La salida es una **colección ordenada de paquetes** P_0,…,P_(K−1), con K=ceil(N/B). Cada paquete contiene B bytes originales, salvo el último cuando queda un resto. Por ejemplo, 1424 bytes y B=128 producen once paquetes de 128 bytes y uno de 16.
@@ -295,9 +295,8 @@ final del manual deriva cada suma de datos, pilotos y guardas.
   matrices grises y se siguen cargando los ensayos antiguos de escala de grises.
 - Telemetría de ejemplo: CSV completo de 96 registros, 1668 bytes, transmitido
   como texto. El simulador no interpreta sus columnas.
-- Ejemplos integrados: fragmento inicial normalizado del Quijote e imagen sintética.
-  Para el caso A, copiar el contenido completo de `quijote_prueba.txt` en el campo
-  Texto a transmitir y seleccionar Texto; comprobar los 1424 bytes de la fuente.
+- **Quijote de prueba** carga los 1424 bytes de `quijote_prueba.txt` para el caso A.
+  La opción **Texto** permite editar libremente el contenido.
 
 El tamaño configurable es el número de bytes originales por paquete (8–1024).
 Las cabeceras, la información auxiliar y la redundancia pueden producir una trama mucho mayor.
@@ -586,9 +585,10 @@ Las especificaciones se indican en el guion y se resumen en
 
 Se comparan configuraciones completas mediante controles de parámetros,
 análisis de la aportación de un bloque y dimensionado. Como mínimo se estudian
-8, 10 y 8 configuraciones distintas en A, B y C. Se utilizan semillas reservadas
-para validar el diseño seleccionado. Las fuentes comunes se conservan en
-`datos/proyecto_final/`; **Telemetría de ejemplo** carga la tabla CSV completa.
+ocho configuraciones distintas por caso. Se utilizan semillas reservadas para
+validar el diseño seleccionado en sus dos condiciones. Para comprobar los
+límites, consultad las medias por semilla en **Medias y dispersión entre semillas**.
+Las fuentes comunes se conservan en `datos/proyecto_final/`.
 
 ## Ejemplo de duración y tasa útil
 

@@ -97,15 +97,19 @@ def test_gui_fields_have_help_and_manual_available(tmp_path,monkeypatch):
     assert '<iframe' not in html and '<script' not in html
 
 
-def test_gui_telemetry_uses_the_complete_common_source(tmp_path,monkeypatch):
+@pytest.mark.parametrize(('option','filename','size'),[
+    ('Quijote de prueba','quijote_prueba.txt',1424),
+    ('Telemetría de ejemplo','telemetria_prueba.csv',1668),
+])
+def test_gui_uses_the_complete_common_source(tmp_path,monkeypatch,option,filename,size):
     from streamlit.testing.v1 import AppTest
     monkeypatch.setenv('TDI_RESULTS_DIR',str(tmp_path/'ensayos'))
     root = Path(__file__).resolve().parents[1]
     at = AppTest.from_file(str(root/'app_proyecto_final.py'),default_timeout=45).run()
-    at.selectbox(key='src_kind').select('Telemetría de ejemplo')
-    at.text_input(key='simulation_name').set_value('Telemetría')
+    at.selectbox(key='src_kind').select(option)
+    at.text_input(key='simulation_name').set_value(option)
     at.button(key='run').click().run()
     assert not at.exception
     data = (at.session_state['result_folder']/'fuente.bin').read_bytes()
-    assert data==(root/'datos/proyecto_final/telemetria_prueba.csv').read_bytes()
-    assert len(data)==1668
+    assert data==(root/'datos/proyecto_final'/filename).read_bytes()
+    assert len(data)==size
