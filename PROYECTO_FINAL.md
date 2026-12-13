@@ -250,9 +250,12 @@ campos específicos se habilitan según los algoritmos elegidos. El botón
 de ejemplo, la semilla inicial y el número de repeticiones.
 
 **Resultados** abre la simulación recién guardada y permite elegir otra por su
-nombre. La reconstrucción, las métricas y todas las gráficas se ven al recorrer
-la página. En una serie se muestran las medias y los valores por semilla. El
-selector de semilla cambia el detalle mostrado para esa serie.
+nombre. El botón **Ver configuración** abre los ajustes utilizados. En una serie,
+**Alcance de los resultados** permite consultar **Todas las semillas** o elegir una.
+La vista conjunta muestra la BER, la PER y el coste por semilla, además de las
+métricas del conjunto. La vista individual incluye la reconstrucción, la
+constelación, la distribución de amplitud, el aprendizaje y la entrega. El signo
+**?** junto a cada gráfica explica cómo interpretarla.
 
 En **Simulaciones realizadas**, pulsa un nombre para abrir sus resultados.
 Usa las casillas para cargar ajustes, descargar un ZIP o eliminar
@@ -264,7 +267,9 @@ ayuda **?**.
 La **tasa útil de transferencia G**, denominada goodput en los CSV, es el número
 de bits originales de paquetes recuperados completamente dividido por los
 períodos de símbolo consumidos en toda la transferencia. El panel la muestra
-como **Bits útiles/uso**. No es directamente una tasa en bits por segundo.
+como **Bits útiles por símbolo**, junto con el numerador (**Bits útiles**) y el
+denominador (**Símbolos totales**). Se cuentan todos los períodos consumidos,
+incluidas las esperas.
 
 Si un paquete de 100 bytes se recibe tras tres intentos, aporta 800 bits útiles
 una sola vez, mientras que su duración incluye los tres intentos, sus respuestas
@@ -507,9 +512,11 @@ descriptivas; deben repetirse en otros canales y condiciones antes de generaliza
 ## Gestión de simulaciones
 
 Con semilla inicial 101 y tres repeticiones, **Simular** usa 101, 102 y 103.
-En **Resultados** se puede descargar en CSV el desglose por semilla y consultar
-las medias de PER, tasa útil y latencia. Contrastad esas métricas con los
-objetivos de vuestro caso.
+En **Resultados** se puede descargar el desglose por semilla como CSV y
+consultar las medias y la dispersión de la BER, la PER, la tasa útil y la
+latencia. La BER conjunta divide los errores acumulados entre todos los bits
+comparados. La media por semilla asigna el mismo peso a cada repetición.
+Contrastad las medidas con los objetivos de vuestro caso.
 
 Cada clic en **Simular** guarda una simulación con el nombre indicado. En una
 serie, el ZIP incluye el resumen y las salidas de cada semilla. Las carpetas de

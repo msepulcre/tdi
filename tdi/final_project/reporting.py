@@ -137,7 +137,7 @@ def code_provenance(root, destination):
         except (OSError,subprocess.CalledProcessError):
             return None
     packages = {}
-    for name in ('numpy','scipy','matplotlib','Pillow','streamlit','scikit-dsp-comm','reedsolo'):
+    for name in ('numpy','scipy','matplotlib','Pillow','streamlit','altair','scikit-dsp-comm','reedsolo'):
         try:
             packages[name] = version(name)
         except PackageNotFoundError:

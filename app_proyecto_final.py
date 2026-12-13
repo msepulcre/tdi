@@ -2,11 +2,12 @@
 import csv
 from datetime import datetime
 from html import escape
-from io import BytesIO
+from io import BytesIO, StringIO
 import json
 import os
 from pathlib import Path
 import zipfile
+import altair as alt
 import numpy as np
 from PIL import Image
 import streamlit as st
@@ -17,6 +18,7 @@ from tdi.final_project.reporting import (save_experiment,load_experiment,list_ex
                                          trash_experiment)
 from tdi.final_project.evaluation import simulate_series
 from tdi.final_project.help_text import FIELD_HELP,UI_HELP
+from tdi.final_project.result_views import aggregate_metrics,run_metrics,saved_runs
 
 ROOT = Path(__file__).resolve().parent
 RESULTS = Path(os.environ.get('TDI_RESULTS_DIR', ROOT/'resultados/proyecto_final')).resolve()
@@ -44,6 +46,12 @@ st.html('''<style>
  justify-content:center; width:15px; height:15px; border:1px solid currentColor;
  border-radius:50%; font:700 11px/1 sans-serif; position:absolute; inset:0;
  pointer-events:none;}
+.st-key-resultados_contenido > [data-testid="stVerticalBlock"] {gap:1rem;}
+.st-key-resultados_contenido [data-testid="stHeading"] {box-sizing:border-box;min-height:2.3rem;padding-bottom:.45rem;}
+.st-key-resultados_contenido [data-testid="stHeading"] h3 {line-height:1.35;padding:0!important;}
+.st-key-resultados_contenido [data-testid="stImage"] {padding-top:.35rem;}
+.st-key-resultados_contenido [data-testid="stMetricLabel"] p {white-space:normal;}
+.st-key-resultados_contenido [data-testid="stMetricValue"] {font-variant-numeric:tabular-nums;}
 .st-key-panel_enlace [data-testid="stVerticalBlock"] {gap:.14rem;}
 .st-key-panel_enlace [data-testid="stHorizontalBlock"] {gap:.4rem;}
 .st-key-panel_enlace [data-testid="stWidgetLabel"] {margin:0;min-height:.91rem;line-height:.95rem;}
@@ -410,70 +418,158 @@ def simulation_label(folder):
     return f'{label}{suffix} · {date} · {identifier}'
 
 
-def read_series(folder):
-    report_path = folder/'evaluacion.json'
-    if not report_path.is_file():
-        return None, []
-    report = json.loads(report_path.read_text(encoding='utf-8'))
-    with (folder/'ensayos.csv').open(encoding='utf-8-sig', newline='') as stream:
-        rows = list(csv.DictReader(stream))
-    return report, rows
-
-
-def show_results(folder):
-    source, cfg = load_experiment(folder)
-    if cfg.noise_enabled:
-        channel_level = f'Es/N₀ = {cfg.esn0_db:g} dB'
+def show_metrics(metrics, runs):
+    st.subheader('Métricas de transmisión',anchor=False)
+    if len(runs)>1:
+        counts = f"BER sobre {metrics['bits_after_fec']:,} bits de trama · PER sobre {metrics['packets']:,} paquetes"
+        st.caption(f"Conjunto de {len(runs)} semillas · "+counts.replace(',', ' '))
+        exact = f"{sum(run['exact_reconstruction'] for run in runs)} de {len(runs)}"
     else:
-        channel_level = 'ruido desactivado'
-    st.caption(f'{source.name} · {len(source.data)} bytes · {cfg.modulation} · '
-               f'{cfg.coding} · {cfg.channel} · {channel_level}')
-    with st.expander('Configuración guardada'):
-        st.json(cfg.to_dict())
-    report, rows = read_series(folder)
-    run_folder = folder
-    if report:
-        summary = []
-        for label,key,scale in (
-            ('PER (%)','packet_error_rate',100),
-            ('Tasa útil (bits/uso)','goodput_bits_per_use',1),
-            ('Latencia media por paquete (símbolos)','latency_symbols',1),
-        ):
-            stats = report['summary'][key]
-            summary.append({'Métrica':label, 'Media':scale*stats['mean'],
-                            'Desviación':scale*stats['std_between_runs']})
-        st.subheader('Resumen de la serie')
-        st.dataframe(summary,hide_index=True)
-        seed_table = [{'Semilla':int(row['seed']), 'Paquetes':int(row['packets']),
-                       'PER (%)':100*float(row['packet_error_rate']),
-                       'Tasa útil (bits/uso)':float(row['goodput_bits_per_use']),
-                       'Latencia (símbolos)':float(row['latency_symbols'])} for row in rows]
-        st.dataframe(seed_table,hide_index=True)
-        st.download_button('Descargar CSV por semilla', (folder/'ensayos.csv').read_bytes(),
-                           file_name='semillas.csv',mime='text/csv')
-        paths = {int(row['seed']): row['carpeta'] for row in rows}
-        seed = st.selectbox('Semilla para ver los resultados detallados', list(paths),
-                            key=f'seed_{folder.name}', help=UI_HELP['result_seed'])
-        run_folder = (folder/paths[seed]).resolve()
-        if not run_folder.is_relative_to(folder.resolve()):
-            raise ValueError('La carpeta de la semilla debe pertenecer a la simulación.')
-
-    metrics = json.loads((run_folder/'metricas.json').read_text(encoding='utf-8'))
-    st.caption(f"Semilla mostrada: {seed if report else cfg.seed}.")
-    labels = [
+        exact = 'Sí' if metrics['exact_reconstruction'] else 'No'
+    labels = (
         ('BER tras FEC',f"{metrics['ber_after_fec']:.3g}",'ber'),
         ('Paquetes incorrectos',f"{100*metrics['packet_error_rate']:.1f} %",'per'),
-        ('Bits útiles / uso',f"{metrics['goodput_exact_blocks_bits_per_use']:.3f}",'goodput'),
-        ('Retransmisiones',metrics.get('retransmissions',0),'retries'),
-        ('Reconstrucción exacta','Sí' if metrics['exact_reconstruction'] else 'No','exact'),
-        ('Usos totales',metrics['channel_uses'],'uses'),
-        ('Latencia media / paquete',f"{metrics.get('mean_packet_latency_symbols',0):.0f} símbolos",'latency'),
-        ('Fallos de CRC',metrics.get('crc_failed_attempts',metrics['crc_failed_packets']),'crc'),
-    ]
-    for column, (label,value,help_key) in zip(st.columns(len(labels)), labels):
-        column.metric(label,value,help=UI_HELP[help_key])
+        ('Bits útiles',f"{metrics['useful_bits']:,}".replace(',', ' '),'useful_bits'),
+        ('Símbolos totales',f"{metrics['channel_uses']:,}".replace(',', ' '),'uses'),
+        ('Bits útiles por símbolo',f"{metrics['goodput_exact_blocks_bits_per_use']:.3f}",'goodput'),
+        ('Retransmisiones',metrics['retransmissions'],'retries'),
+        ('Fallos de CRC',metrics['crc_failed_attempts'],'crc'),
+        ('Latencia (símbolos)',f"{metrics['mean_packet_latency_symbols']:.0f}",'latency'),
+        ('Reconstrucción exacta',exact,'exact'),
+    )
+    with st.grid(columns='auto',min_column_width=130,gap='small'):
+        for label,value,help_key in labels:
+            st.metric(label,value,help=UI_HELP[help_key])
 
-    st.subheader('Reconstrucción')
+
+def show_ber(rows, combined=None):
+    ymax = min(1,max(.001,1.08*max(row['BER'] for row in rows)))
+    points = alt.Chart(alt.Data(values=rows)).mark_point(filled=True,size=85).encode(
+        x=alt.X('Semilla:N',sort=None,axis=alt.Axis(labelAngle=0)),
+        y=alt.Y('BER:Q',title='Fracción de bits',scale=alt.Scale(domain=[0,ymax]),
+                axis=alt.Axis(format='.2~g',tickCount=4)),
+        color=alt.Color('Etapa:N',legend=alt.Legend(orient='bottom',title=None)),
+        xOffset=alt.XOffset('Etapa:N',sort=['Antes de FEC','Después de FEC']),
+        tooltip=['Semilla:N','Etapa:N',alt.Tooltip('BER:Q',format='.4g'),
+                 'Errores:Q','Bits comparados:Q'],
+    )
+    if combined is not None:
+        line = alt.Chart(alt.Data(values=[{'BER':combined}])).mark_rule(
+            strokeDash=[6,4],color='#415a70').encode(y='BER:Q')
+        points = points+line
+    st.altair_chart(points.properties(height=245),width='stretch')
+
+
+def ber_rows(runs):
+    return [{'Semilla':str(seed),'Etapa':label,'BER':metrics[f'ber_{stage}_fec'],
+             'Errores':metrics[f'errors_{stage}_fec'],'Bits comparados':metrics[f'bits_{stage}_fec']}
+            for seed,metrics in runs.items()
+            for stage,label in (('before','Antes de FEC'),('after','Después de FEC'))]
+
+
+def show_packet_errors(runs):
+    rows = [{'Semilla':str(seed),'Momento':label,'PER':metrics[key]/metrics['packets']}
+            for seed,metrics in runs.items()
+            for label,key in (('Primer intento','first_attempt_incorrect'),('Al finalizar','incorrect_packets'))]
+    bars = alt.Chart(alt.Data(values=rows)).encode(
+        x=alt.X('Semilla:N',sort=None,axis=alt.Axis(labelAngle=0)),
+        y=alt.Y('PER:Q',axis=alt.Axis(format='%'),scale=alt.Scale(domain=[0,1])),
+        xOffset=alt.XOffset('Momento:N',sort=['Primer intento','Al finalizar']),
+        color=alt.Color('Momento:N',legend=alt.Legend(orient='bottom',title=None)),
+        tooltip=['Semilla:N','Momento:N',alt.Tooltip('PER:Q',format='.1%')],
+    )
+    chart = bars.mark_bar()+bars.mark_tick(size=12,thickness=2)
+    st.altair_chart(chart.properties(height=245),width='stretch')
+
+
+def show_resource_cost(runs):
+    costs = (('Datos','data_symbols'),('Pilotos','pilot_symbols'),('Guardas','guard_symbols'),
+             ('ACK/NACK','feedback_channel_uses'),('Espera','turnaround_channel_uses'))
+    rows = [{'Semilla':str(seed),'Recurso':label,'Símbolos':metrics.get(key,0)}
+            for seed,metrics in runs.items() for label,key in costs]
+    chart = alt.Chart(alt.Data(values=rows)).mark_bar().encode(
+        x=alt.X('Semilla:N',sort=None,axis=alt.Axis(labelAngle=0)),
+        y=alt.Y('Símbolos:Q',title='Períodos de símbolo',stack='zero'),
+        color=alt.Color('Recurso:N',legend=alt.Legend(orient='bottom',title=None)),
+        tooltip=['Semilla:N','Recurso:N','Símbolos:Q'],
+    )
+    st.altair_chart(chart.properties(height=245),width='stretch')
+
+
+def show_series(runs, metrics):
+    st.caption('Para consultar constelaciones, entrenamiento o reconstrucción, elige una semilla.')
+    ber, packets, cost = st.columns(3)
+    with ber:
+        st.subheader('BER por semilla',anchor=False,help=UI_HELP['series_ber'])
+        show_ber(ber_rows(runs),metrics['ber_after_fec'])
+    with packets:
+        st.subheader('Error de paquete',anchor=False,help=UI_HELP['packet_errors_plot'])
+        show_packet_errors(runs)
+    with cost:
+        st.subheader('Coste de transmisión',anchor=False,help=UI_HELP['cost_plot'])
+        show_resource_cost(runs)
+
+    st.subheader('Desglose por semilla',anchor=False)
+    rows = [{'Semilla':seed,'Errores tras FEC':m['errors_after_fec'],'Bits tras FEC':m['bits_after_fec'],
+             'BER tras FEC':m['ber_after_fec'],'PER (%)':100*m['packet_error_rate'],
+             'Bits útiles':m['useful_bits'],'Símbolos totales':m['channel_uses'],
+             'Bits útiles por símbolo':m['goodput_exact_blocks_bits_per_use'],
+             'Latencia (símbolos)':m['mean_packet_latency_symbols'],
+             'Reconstrucción exacta':'Sí' if m['exact_reconstruction'] else 'No'} for seed,m in runs.items()]
+    st.dataframe(rows,hide_index=True,column_config={
+        'BER tras FEC':st.column_config.NumberColumn(format='%.4g'),
+        'PER (%)':st.column_config.NumberColumn(format='%.2f'),
+        'Bits útiles por símbolo':st.column_config.NumberColumn(format='%.4f'),
+    })
+    data = StringIO()
+    writer = csv.DictWriter(data,fieldnames=rows[0])
+    writer.writeheader()
+    writer.writerows(rows)
+    st.download_button('Descargar CSV por semilla',data.getvalue().encode('utf-8-sig'),
+                       file_name='semillas.csv',mime='text/csv')
+    with st.expander('Medias y dispersión entre semillas'):
+        summary = []
+        for label,key in (('BER tras FEC','BER tras FEC'),('PER (%)','PER (%)'),
+                          ('Bits útiles por símbolo','Bits útiles por símbolo'),
+                          ('Latencia media (símbolos)','Latencia (símbolos)')):
+            values = np.array([row[key] for row in rows])
+            summary.append({'Métrica':label,'Media':f'{values.mean():.4g}',
+                            'Desviación típica':f'{values.std(ddof=1):.4g}',
+                            'Mínimo':f'{values.min():.4g}','Máximo':f'{values.max():.4g}'})
+        st.caption('Cada semilla pesa lo mismo en estas medias. Las métricas conjuntas ponderan por su denominador.')
+        st.dataframe(summary,hide_index=True)
+
+
+def show_amplitude(folder):
+    samples = np.genfromtxt(folder/'constelacion.csv',delimiter=',',names=True,
+                            encoding='utf-8-sig',ndmin=1)
+    received = np.hypot(samples['rx_i'],samples['rx_q'])
+    equalized = np.hypot(samples['eq_i'],samples['eq_q'])
+    finite = np.isfinite(received)&np.isfinite(equalized)
+    if not finite.any():
+        st.caption('Esta ejecución no contiene muestras finitas de amplitud.')
+        return
+    received,equalized = received[finite],equalized[finite]
+    limit = max(received.max(),equalized.max(),1)
+    edges = np.linspace(0,limit,31)
+    width = edges[1]-edges[0]
+    rows = [{'Etapa':label,'Desde':float(left),'Hasta':float(right),'Densidad':int(count)/(len(values)*width)}
+            for label,values in (('Antes de ecualizar',received),('Después de ecualizar',equalized))
+            for left,right,count in zip(edges,edges[1:],np.histogram(values,bins=edges)[0])]
+    chart = alt.Chart(alt.Data(values=rows)).mark_bar(opacity=.55).encode(
+        x=alt.X('Desde:Q',bin='binned',title='Amplitud |I + jQ|'),
+        x2='Hasta:Q',
+        y=alt.Y('Densidad:Q',title='Densidad estimada',stack=None),
+        color=alt.Color('Etapa:N',legend=alt.Legend(orient='bottom',title=None)),
+        tooltip=['Etapa:N',alt.Tooltip('Desde:Q',format='.3f'),alt.Tooltip('Hasta:Q',format='.3f'),
+                 alt.Tooltip('Densidad:Q',format='.3f')],
+    )
+    st.altair_chart(chart.properties(height=245),width='stretch')
+
+
+def show_run(source,cfg,run_folder,seed,metrics):
+
+    st.subheader('Reconstrucción',anchor=False,help=UI_HELP['reconstruction'])
     original, received = st.columns(2)
     if source.kind=='text':
         original.text_area('Original',source.data.decode('utf-8',errors='replace'),
@@ -481,41 +577,84 @@ def show_results(folder):
         received.text_area('Recibido', (run_folder/'recibido.txt').read_text(encoding='utf-8'),
                            height=170,disabled=True,help=UI_HELP['text'])
     elif source.kind=='image':
-        original.image(str(run_folder/'original.png'),caption='Original',width=280)
-        received.image(str(run_folder/'recibida.png'),caption='Recibida · gris en bloques no entregados',width=280)
+        original.image(str(run_folder/'original.png'),caption='Original',width=260)
+        received.image(str(run_folder/'recibida.png'),caption='Recibida · gris en bloques no entregados',width=260)
     st.caption(f"Bytes entregados: {metrics['valid_bytes']} / {metrics['source_bytes']}. "
                f"Paquetes sin entregar por límite: {metrics.get('exhausted_packets',0)}.")
-    if metrics['diverged_chunks'] or metrics.get('calibration_failed_chunks',0):
+    if metrics.get('diverged_chunks',0) or metrics.get('calibration_failed_chunks',0):
         st.warning('Hay entrenamientos divergentes o calibraciones inválidas. Revisa los parámetros del receptor.')
 
-    for filename, title in (
-        ('constelacion.png','Constelación'),
-        ('errores.png','Errores y aprendizaje'),
-        ('entrega.png','Entrega y coste'),
-        ('imagen.png','Imagen y diferencia'),
+    for filename,title,help_key,side_title,side_help,side in (
+        ('constelacion','Constelación','constellation_plot','Distribución de amplitud','amplitude_plot',
+         lambda:show_amplitude(run_folder)),
+        ('errores','Errores y aprendizaje','learning_plot','BER por etapa','ber_by_stage',
+         lambda:show_ber(ber_rows({seed:metrics}))),
+        ('entrega','Entrega y coste','delivery_plot','Error de paquete','packet_errors_plot',
+         lambda:show_packet_errors({seed:metrics})),
     ):
-        figure = run_folder/filename
+        figure = run_folder/f'{filename}.png'
         if figure.is_file():
-            st.subheader(title)
-            st.image(str(figure),width=900)
-            if filename=='errores.png':
-                st.caption('MSE de entrenamiento. Con decisión blanda, la ganancia y el ruido '
-                           'de las LLR se estiman con pilotos reservados.')
-    st.subheader('Canal estimado')
-    with (run_folder/'entrenamiento.csv').open(encoding='utf-8-sig',newline='') as stream:
-        last = None
-        for last in csv.DictReader(stream):
-            pass
-    if last:
-        taps = [{'Tap':i, 'I':float(last[f'estimated_h{i}_i']), 'Q':float(last[f'estimated_h{i}_q'])}
-                for i in range(cfg.channel_memory) if f'estimated_h{i}_i' in last]
-        st.dataframe(taps,hide_index=True)
+            main,detail = st.columns([2,1],gap='medium')
+            with main:
+                st.subheader(title,anchor=False,help=UI_HELP[help_key])
+                st.image(str(figure),width='stretch')
+            with detail:
+                st.subheader(side_title,anchor=False,help=UI_HELP[side_help])
+                side()
+
+    if (run_folder/'imagen.png').is_file():
+        st.subheader('Imagen y diferencia',anchor=False,help=UI_HELP['image_difference'])
+        st.image(str(run_folder/'imagen.png'),width='stretch')
+
+    st.subheader('Canal estimado',anchor=False,help=UI_HELP['channel_plot'])
+    last = None
+    training = run_folder/'entrenamiento.csv'
+    if training.is_file():
+        with training.open(encoding='utf-8-sig',newline='') as stream:
+            for last in csv.DictReader(stream):
+                pass
+    taps = [{'Tap':i,'I':float(last[f'estimated_h{i}_i']),'Q':float(last[f'estimated_h{i}_q'])}
+            for i in range(cfg.channel_memory) if last and f'estimated_h{i}_i' in last]
+    if taps:
+        st.dataframe(taps,hide_index=True,width=520)
+    else:
+        st.caption('Esta ejecución no contiene coeficientes del canal estimado.')
     metadata_path = run_folder/'canal.json'
     if metadata_path.is_file():
         meta = json.loads(metadata_path.read_text(encoding='utf-8'))
         if meta.get('paths'):
             st.caption(f"Perfil {meta['profile']}. Adaptación discreta de una tabla publicada.")
             st.link_button('Fuente del perfil',meta['source'])
+
+
+def show_results(folder,controls):
+    source,cfg = load_experiment(folder)
+    paths = saved_runs(folder,cfg.seed)
+    view,config = controls
+    seed = cfg.seed
+    if len(paths)>1:
+        scope_choice = view.selectbox('Alcance de los resultados',['Todas las semillas',*paths],
+                                      format_func=lambda value:f'Semilla {value}' if isinstance(value,int) else value,
+                                      key=f'seed_{folder.name}',help=UI_HELP['result_seed'])
+        seed = scope_choice if isinstance(scope_choice,int) else None
+    with config.popover('Ver configuración'):
+        st.json(cfg.to_dict())
+
+    channel_level = f'Es/N₀ = {cfg.esn0_db:g} dB' if cfg.noise_enabled else 'ruido desactivado'
+    scope = f'{len(paths)} semillas' if seed is None else f'Semilla {seed}'
+    st.caption(f'{scope} · {source.name} · {len(source.data)} bytes · {cfg.modulation} · '
+               f'{cfg.coding} · {cfg.channel} · {channel_level}')
+    with st.container(key='resultados_contenido'):
+        if seed is None:
+            runs = {value:run_metrics(path) for value,path in paths.items()}
+            totals = aggregate_metrics(list(runs.values()))
+            show_metrics(totals,list(runs.values()))
+            show_series(runs,totals)
+        else:
+            folder = paths[seed]
+            metrics = run_metrics(folder)
+            show_metrics(metrics,[metrics])
+            show_run(source,cfg,folder,seed,metrics)
 
 
 def remove_simulations(folders):
@@ -578,11 +717,12 @@ if results_tab.open:
             if st.session_state.get('result_folder') not in saved:
                 selected = st.session_state.get('selected_simulation')
                 st.session_state['result_folder'] = selected if selected in saved else saved[0]
-            current = st.selectbox('Simulación',saved,format_func=names.get,key='result_folder',
-                                   help=UI_HELP['saved'])
+            selector,view,config,_space = st.columns([5,2.4,2,3],vertical_alignment='bottom')
+            current = selector.selectbox('Simulación',saved,format_func=names.get,key='result_folder',
+                                         help=UI_HELP['saved'])
             st.session_state['selected_simulation'] = current
             try:
-                show_results(current)
+                show_results(current,(view,config))
             except (OSError,ValueError,TypeError,KeyError) as error:
                 st.error(f'No se pueden abrir estos resultados. {error}')
 

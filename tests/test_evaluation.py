@@ -7,6 +7,7 @@ from tdi.final_project.config import LinkConfig
 from tdi.final_project.sources import text_source
 from tdi.final_project.presets import presets
 from tdi.final_project.evaluation import evaluate_design,DesignGoals
+from tdi.final_project.result_views import aggregate_metrics
 import tdi.final_project.evaluation as evaluation
 
 
@@ -105,7 +106,29 @@ def test_gui_saves_named_simulations_and_opens_results(tmp_path,monkeypatch):
     assert report['config']['modulation']=='BPSK'
     second, = (saved/'repeticiones').iterdir()
     assert json.loads((second/'configuracion.json').read_text(encoding='utf-8'))['config']['seed']==102
+    metric = {m.label:m.value for m in at.metric}
+    assert metric['Reconstrucción exacta'].endswith(' de 2')
+    assert {'BER por semilla','Error de paquete','Coste de transmisión'} <= {h.value for h in at.subheader}
+    at.selectbox(key=f'seed_{saved.name}').select(102).run()
+    assert not at.exception
+    assert not at.error
+    assert any('Semilla 102 ·' in caption.value for caption in at.caption)
+    assert any(heading.value=='Distribución de amplitud' for heading in at.subheader)
     at.selectbox(key='result_folder').select(first).run()
     assert not at.exception
     assert not at.error
     assert at.session_state['selected_simulation']==first
+
+
+def test_series_rates_use_combined_denominators():
+    first = {'errors_before_fec':12,'bits_before_fec':120,'errors_after_fec':2,'bits_after_fec':100,
+             'packets':2,'incorrect_packets':0,'useful_bits':128,'channel_uses':200,'retransmissions':0,
+             'crc_failed_attempts':1,'mean_packet_latency_symbols':100}
+    second = {**first,'errors_before_fec':45,'bits_before_fec':350,'errors_after_fec':18,
+              'bits_after_fec':300,'incorrect_packets':1,'useful_bits':64,'channel_uses':500,
+              'mean_packet_latency_symbols':250}
+    summary = aggregate_metrics([first,second])
+    assert summary['ber_after_fec']==pytest.approx(20/400)
+    assert summary['packet_error_rate']==pytest.approx(1/4)
+    assert summary['goodput_exact_blocks_bits_per_use']==pytest.approx(192/700)
+    assert summary['mean_packet_latency_symbols']==175
