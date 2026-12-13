@@ -15,7 +15,7 @@ La codificación de canal (T6) transforma los bits de la trama en bits protegido
 ### Receptor.
 El canal transforma los símbolos transmitidos en observaciones complejas recibidas. R1 identifica las posiciones de pilotos y datos. La estimación del canal (R12) utiliza los pilotos recibidos y sus valores conocidos para obtener los coeficientes del canal y el desplazamiento aditivo. La ecualización (R2) utiliza el entrenamiento para ajustar un filtro y recuperar estimaciones de los símbolos de datos, compensando las distorsiones del canal. La estimación entrega parámetros al receptor; las muestras de datos siguen la conexión directa hacia el ecualizador.
 
-La demodulación (R3) produce bits decididos o valores de confianza (LLR). En este último caso, R13 calibra la ganancia y la perturbación efectiva utilizando pilotos ecualizados reservados para esa función. R4 deshace la aleatorización y R5 restituye el orden de los bits anterior al entrelazado. La decodificación de canal (R6) procesa la secuencia completa correspondiente a la trama, intenta corregir sus errores y devuelve los bits estimados de F_i. No se decodifica cada fragmento como si fuera una trama independiente.
+La demodulación (R3) produce bits decididos a partir de los símbolos ecualizados. R4 deshace la aleatorización y R5 restituye el orden de los bits anterior al entrelazado. La decodificación de canal (R6) procesa la secuencia completa correspondiente a la trama, intenta corregir sus errores y devuelve los bits estimados de F_i. No se decodifica cada fragmento como si fuera una trama independiente.
 
 R7 comprueba la integridad de la trama recibida. R8 interpreta su cabecera y separa el contenido comprimido C_i y la información auxiliar A_i, junto con sus longitudes. La decodificación de fuente (R9) reconstruye el paquete de fuente utilizando esos datos. R10 sitúa cada paquete reconstruido en su posición dentro de la secuencia de fuente, conservando los huecos de los paquetes no entregados. Finalmente, R11 representa la secuencia reconstruida como texto, imagen o telemetría e identifica las pérdidas mediante su máscara de entrega.
 
@@ -119,12 +119,11 @@ El diseñador fija el **Máximo de símbolos de datos entre entrenamientos**, en
 ### Inserción de pilotos y guardas (T11)
 La entrada es un fragmento de símbolos de datos. La salida es el vector complejo que se aplica al canal, en el orden **guarda inicial, pilotos, datos y guarda final**. La tabla siguiente distingue las cantidades elegidas de las calculadas automáticamente. Los pilotos son símbolos QPSK conocidos de energía unitaria, también cuando los datos usan otra modulación. Las guardas contienen ceros.
 
-Los pilotos de calibración blanda son una parte del presupuesto total de pilotos; no se suman a él. El programa comprueba que queden suficientes observaciones para ajustar y calibrar. Cada retransmisión genera pilotos nuevos.
+El programa comprueba que haya suficientes pilotos para el ajuste. Cada retransmisión genera pilotos nuevos.
 
 | Parámetro | Opciones y significado |
 |---|---|
-| Pilotos por entrenamiento | Entre 8 y 4096 símbolos antes de cada fragmento. Incluyen la reserva de calibración cuando hay decisión blanda. |
-| Reserva de calibración | Entre 8 y 512 pilotos dentro del total, sólo para decisión blanda. Se utiliza en R13. |
+| Pilotos por entrenamiento | Entre 8 y 4096 símbolos antes de cada fragmento. |
 | Longitud de guarda | Automática: g=max(16,M+Lh+D) períodos en cada extremo. M es la longitud del ecualizador, Lh la memoria estimada y D el retardo. No se selecciona directamente. |
 
 ### Canal de comunicaciones
@@ -159,38 +158,31 @@ Kalman conserva la estimación y su incertidumbre entre entrenamientos. Arranca 
 ### Ecualización (R2)
 La entrada principal son las observaciones complejas; la salida es una estimación compleja de cada símbolo de datos. El ecualizador utiliza pilotos para ajustar sus pesos. Además recibe el desplazamiento estimado por R12 y, en los métodos que lo requieren, el modelo de canal y su potencia residual. LS ajusta sus pesos directamente con pilotos; no construye su filtro a partir de los coeficientes estimados del canal.
 
-La tabla siguiente resume las elecciones. LMS y NLMS conservan los pesos entre entrenamientos. Durante los datos se puede mantener el filtro fijo o adaptarlo mediante decisiones. El retardo de decisión determina la alineación de los símbolos recuperados.
+La tabla siguiente resume las elecciones. LMS conserva los pesos entre entrenamientos. Durante los datos se puede mantener el filtro fijo o adaptarlo mediante decisiones. El retardo de decisión determina la alineación de los símbolos recuperados.
 
 | Parámetro | Opciones y significado |
 |---|---|
-| Método | Directo sin cancelación de ecos, LS, ZF estimado, MMSE estimado, LMS o NLMS. Wiener ideal sólo es una referencia para canales públicos fijos y no puede resolver ocultos. |
+| Método | Directo sin cancelación de ecos, LS, ZF estimado, MMSE estimado, LMS. Wiener ideal sólo es una referencia para canales públicos fijos y no puede resolver ocultos. |
 | Longitud | Entre 1 y 64 coeficientes M. |
 | Retardo | Entero D con 0≤ D<M; afecta a la alineación y a las guardas. |
-| Paso | Entre 0.00001 y 1.99 en la interfaz. Actúa en LMS o NLMS; no garantiza estabilidad por estar admitido en el panel. |
-| Seguimiento durante datos | Con LMS o NLMS y decisión dura. Actualiza con los símbolos decididos después de ecualizar. |
+| Paso | Entre 0.00001 y 1.99 en la interfaz. Actúa en LMS; no garantiza estabilidad por estar admitido en el panel. |
+| Seguimiento durante datos | Con LMS. Actualiza con los símbolos decididos después de ecualizar. |
 
 ZF aproxima una respuesta de impulso usando el canal estimado y el retardo elegido. Puede amplificar el ruido. Los errores de decisión pueden desplazar el filtro si se activa el seguimiento durante datos.
 
-### Calibración para decisión blanda (R13)
-Las entradas son pilotos ecualizados reservados y sus valores conocidos. Las salidas son una ganancia compleja, un desplazamiento y una potencia efectiva de perturbación para calcular las LLR. Se emplean observaciones separadas de las usadas para ajustar el ecualizador; no se consultan los datos originales.
-
-Sólo actúa con decisión blanda. Su reserva de pilotos se fija en T11 y se descuenta del total disponible. No debe confundirse la potencia de calibración con el residuo del propio ajuste del canal; con interferencia residual, el modelo gaussiano de las LLR es aproximado.
-
 ### Demodulación (R3)
-La entrada son los símbolos complejos ecualizados, más los parámetros de R13 cuando corresponde. La salida son **bits decididos** en modo duro o **razones logarítmicas de probabilidades (LLR)** en modo blando. Se concatenan las salidas de los fragmentos de una misma trama y se retira el relleno de modulación registrado por el simulador.
-
-La constelación debe coincidir con la seleccionada en T9. El control Decisión de Viterbi elige dura o blanda; la opción blanda sólo se admite con código convolucional. Aunque el nombre del campo menciona Viterbi, esa elección determina también la salida que debe producir este bloque. La decisión final del código se realiza en R6.
+La entrada son los símbolos complejos ecualizados. La salida son los **bits decididos** según la constelación de T9. Se concatenan las salidas de los fragmentos de una misma trama y se retira el relleno de modulación registrado por el simulador.
 
 ### Desaleatorización (R4)
-La entrada son los bits o LLR de una trama en el orden de transmisión. La salida invierte la secuencia compartida de T8, conservando longitud y orden. En modo duro se utiliza XOR; en modo blando se cambia el signo de las LLR en las posiciones correspondientes. No tiene un parámetro independiente.
+La entrada son los bits de una trama en el orden de transmisión. La salida invierte la secuencia compartida de T8, conservando longitud y orden. Se aplica XOR con la misma secuencia compartida. No tiene un parámetro independiente.
 
 ### Desentrelazado (R5)
-La entrada son los bits o LLR desaleatorizados. La salida restituye el orden de los bits codificados anterior a T7. Utiliza la misma permutación y número de filas del transmisor. No vuelve a tomar decisiones ni añade bits; prepara la secuencia completa para la decodificación de canal.
+La entrada son los bits desaleatorizados. La salida restituye el orden de los bits codificados anterior a T7. Utiliza la misma permutación y número de filas del transmisor. No vuelve a tomar decisiones ni añade bits; prepara la secuencia completa para la decodificación de canal.
 
 ### Decodificación de canal (R6)
-La entrada son los bits o LLR en el orden del código. La salida son los bits estimados de la trama original, una vez retirados el relleno y la terminación. Se agrupan en bytes para la verificación posterior. Con Reed–Solomon, un fallo detectado por el decodificador impide el ACK incluso si los bytes sistemáticos conservan un CRC válido.
+La entrada son los bits en el orden del código. La salida son los bits estimados de la trama original, una vez retirados el relleno y la terminación. Se agrupan en bytes para la verificación posterior. Con Reed–Solomon, un fallo detectado por el decodificador impide el ACK incluso si los bytes sistemáticos conservan un CRC válido.
 
-El decodificador corresponde al código, paridad y generadores de T6. Para Viterbi se elige una **profundidad entre 1 y 128 pasos del trellis**. Esta opción afecta también a la terminación añadida por el codificador para recuperar los últimos bits. Decisión dura o blanda se fija en R3. No se reinicia la decodificación por cada fragmento de entrenamiento.
+El decodificador corresponde al código, paridad y generadores de T6. Para Viterbi se elige una **profundidad entre 1 y 128 pasos del trellis**. Esta opción afecta también a la terminación añadida por el codificador para recuperar los últimos bits. No se reinicia la decodificación por cada fragmento de entrenamiento.
 
 ### Verificación de integridad (R7)
 La entrada son los bytes estimados de una trama, incluido su CRC. Se calcula de nuevo CRC32 sobre el cuerpo recibido y se compara con el valor final. La salida contiene el **cuerpo recibido y el resultado de la comprobación**; el contenido no se corrige con esta operación. Si la trama es demasiado corta, la comprobación falla.
@@ -361,23 +353,13 @@ función de lo recibido. El ruido permanece fijo al cambiar FEC o compresión.
 
 Hamming añade relleno hasta bloques completos. Convolucional añade ceros hasta
 permitir recuperar todos los bits útiles con la profundidad de decisión elegida;
-se contabiliza ese relleno. El enlace permite decisión dura o blanda mediante LLR.
-En modo blando se reserva un bloque de pilotos para ajustar ganancia compleja,
-offset y potencia de ruido a la salida del ecualizador, con ventanas separadas
-de las usadas para entrenarlo. El LLR usa probabilidades gaussianas de cada bit
-de BPSK/QPSK/16-QAM; el descrambler invierte el signo cuando corresponde.
-Con ISI residual se trata de una aproximación gaussiana calibrada, no de un
-decodificador óptimo conjunto de canal y código.
-
-La calibración consume parte del mismo presupuesto de pilotos. No usa datos
-originales ni el residuo del propio ajuste como si fuera ruido independiente.
-Una configuración sin pilotos suficientes se rechaza antes de transmitir.
+se contabiliza ese relleno. Viterbi recibe los bits decididos por el demodulador.
 
 En los ensayos guardados con SECDED, la paridad global amplía Hamming: corrige un bit y detecta dos por palabra.
 Una palabra con error doble detectado impide ACK en el modo fiable, además del CRC.
 No se garantiza detección para tres o más errores. El entrelazado permuta los
 bits codificados por bloques, sin añadir relleno transmitido, y se deshace antes
-de FEC tanto para bits duros como para LLR. Una fila lo desactiva.
+de la decodificación de canal. Una fila lo desactiva.
 
 ## Canales y receptores
 
@@ -422,12 +404,12 @@ para permitir identificar varios taps; una secuencia alternante no bastaría.
 
 Receptores:
 
-- Calibrado sin ecualización: compensa ganancia y offset, ignorando los ecos.
-- LS: ajusta un ecualizador FIR con los pilotos de cada entrenamiento.
+- Compensación sin cancelar ecos: referencia que corrige ganancia y desplazamiento.
+- LS: ajusta un ecualizador FIR con los pilotos de cada entrenamiento (tema 6, apartado 6.4).
 - MMSE de canal estimado: diseña el FIR con los taps estimados y una potencia
   residual de modelado/ruido obtenida de pilotos. Puede usarse en los ocultos.
 - ZF estimado: obtiene un FIR que aproxima la inversión del canal estimado.
-- LMS/NLMS: adaptan con pilotos y conservan pesos entre entrenamientos. Pueden
+- LMS: adapta con pilotos y conserva los pesos entre entrenamientos. Puede
   mantener los pesos durante los datos o actualizarlos con decisiones duras.
 - Wiener ideal: referencia que conoce el canal, disponible sólo en canales
   conocidos, con el modelo de símbolos blancos de media cero.
@@ -438,11 +420,10 @@ equivale a minimizar el error cuadrático de los pilotos más λ veces la energ�
 de los taps. Esa solución es el LS regularizado. El peso λ controla cuánto se
 aproximan los taps a cero. El desplazamiento se ajusta libremente. El residuo de ese ajuste es un proxy de
 ruido/modelado, no una estimación insesgada garantizada. No se usa la potencia
-verdadera de ruido para diseñar el MMSE de canal estimado. El receptor blando
-calibra después su modelo efectivo con pilotos reservados.
+verdadera de ruido para diseñar el MMSE de canal estimado.
 
 El MSE mostrado es **de entrenamiento**: residuo tras ajustar LS o error anterior
-a cada actualización LMS/NLMS. No es una estimación independiente del error de
+a cada actualización LMS. No es una estimación independiente del error de
 generalización. Los taps estimados se exportan en `entrenamiento.csv`.
 
 Se supone sincronización de símbolo y límites/longitud de trama conocidos. El

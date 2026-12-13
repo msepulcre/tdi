@@ -77,10 +77,9 @@ perforado en la práctica y comprobaciones de referencia.
 
 ## Ampliaciones del laboratorio
 
-- Viterbi blando mediante LLR, calibrado con pilotos reservados.
 - Entrelazado por bloques y Reed–Solomon acortado sobre GF(256).
 - Estimación LS, MAP con previa gaussiana y Kalman. Ecualización ZF y MMSE con canal estimado
-  y seguimiento LMS/NLMS dirigido por decisiones.
+  y seguimiento LMS dirigido por decisiones. El ajuste LS con pilotos se desarrolla en el apartado 6.4.
 - Perfiles EPA/EVA publicados y adaptados a una rejilla de símbolos; variante móvil
   con Doppler por trayecto y escenario oculto extendido.
 - Evaluación de objetivos con varias semillas, guardando cada ensayo completo.

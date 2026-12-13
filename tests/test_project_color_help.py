@@ -75,7 +75,7 @@ def test_demo_is_color_and_help_covers_every_parameter():
     assert sample.shape==(64,64,3) and len(sample.data)==12288
     array = np.frombuffer(sample.data,np.uint8).reshape(sample.shape)
     assert np.any(array[:,:,0]!=array[:,:,1])
-    assert set(FIELD_HELP)==set(LinkConfig().to_dict())
+    assert set(FIELD_HELP)==set(LinkConfig().to_dict())-{'decoder_decision','calibration_symbols'}
 
 
 def test_gui_fields_have_help_and_manual_available(tmp_path,monkeypatch):
@@ -94,6 +94,7 @@ def test_gui_fields_have_help_and_manual_available(tmp_path,monkeypatch):
     assert len(manual)==1
     html = manual[0].proto.body
     assert all(f'<h3>{key}</h3>' in html for key in FIELD_HELP)
+    assert all(word not in html.lower() for word in ('nlms','r13','llr','decisión blanda'))
     assert '<iframe' not in html and '<script' not in html
 
 

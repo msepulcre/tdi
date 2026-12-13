@@ -59,11 +59,16 @@ def test_gui_dependencies_and_reset(tmp_path,monkeypatch):
     at.selectbox(key='cfg_coding').select('reed_solomon').run()
     assert not at.number_input(key='cfg_rs_parity_bytes').proto.disabled
     assert at.number_input(key='cfg_parity_bits').proto.disabled
+    assert at.selectbox(key='cfg_equalizer').options==[
+        'Compensación sin cancelar ecos','LS con pilotos','ZF estimado','MMSE · canal estimado',
+        'LMS','Wiener · referencia ideal',
+    ]
+    assert not any(w.key=='cfg_decoder_decision' for w in at.selectbox)
+    assert not any(w.key=='cfg_calibration_symbols' for w in at.number_input)
     at.selectbox(key='cfg_coding').select('convolutional').run()
-    at.selectbox(key='cfg_decoder_decision').select('soft').run()
-    at.selectbox(key='cfg_coding').select('hamming').run()
-    assert at.selectbox(key='cfg_decoder_decision').value=='hard'
-    assert at.number_input(key='cfg_calibration_symbols').proto.disabled
+    assert not at.number_input(key='cfg_decision_depth').proto.disabled
+    at.selectbox(key='cfg_equalizer').select('lms').run()
+    assert not at.checkbox(key='cfg_decision_directed').proto.disabled
 
     at.selectbox(key='cfg_compression').select('lz77').run()
     at.number_input(key='cfg_lz_window').set_value(50)
@@ -92,6 +97,7 @@ def test_gui_saves_named_simulations_and_opens_results(tmp_path,monkeypatch):
     assert at.session_state['result_folder']==first
     assert not (first/'evaluacion.json').exists()
     assert json.loads((first/'configuracion.json').read_text(encoding='utf-8'))['config']['seed']==101
+    assert json.loads((first/'configuracion.json').read_text(encoding='utf-8'))['config']['decoder_decision']=='hard'
     for stem in ('amplitud','ber_etapas','per_intentos'):
         assert (first/f'{stem}.png').read_bytes().startswith(b'\x89PNG')
         assert (first/f'{stem}.pdf').read_bytes().startswith(b'%PDF')

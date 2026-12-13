@@ -27,6 +27,8 @@ SETUP = 'Configuración del sistema'
 RESULTS_TAB = 'Resultados'
 HISTORY = 'Simulaciones realizadas'
 GUIDE = 'Guía'
+PANEL_EQUALIZERS = ('direct','ls','zf','estimated_mmse','lms','wiener_oracle')
+INTERNAL_DECODER_FIELDS = {'decoder_decision','calibration_symbols'}
 st.set_page_config(page_title='Simulador de comunicaciones · TDI',layout='wide')
 st.html('''<style>
 [data-testid="stHeader"] {min-height:0!important;height:2.45rem!important;pointer-events:none;}
@@ -128,6 +130,14 @@ def load_selected(folder):
         source, config = load_experiment(folder)
         evaluation_file = folder/'evaluacion.json'
         trials = json.loads(evaluation_file.read_text(encoding='utf-8'))['trials'] if evaluation_file.exists() else 1
+        settings = config.to_dict()
+        if settings['equalizer'] not in PANEL_EQUALIZERS or settings['decoder_decision']!='hard':
+            if settings['equalizer'] not in PANEL_EQUALIZERS:
+                settings.update(equalizer='ls',decision_directed=False)
+            settings['decoder_decision'] = 'hard'
+            config = LinkConfig.from_dict(settings)
+            st.session_state['notice'] = ('warning','Se han adaptado los ajustes de recepción al panel del proyecto. '
+                                          'Los resultados guardados corresponden a la configuración original.')
         set_defaults(config)
         st.session_state.update(trials=trials, loaded_source=source, src_kind=SOURCE_FROM_TRIAL,
                                 section=SETUP)
@@ -165,8 +175,8 @@ def select(label,field,options,disabled=False):
              'hidden_fixed':'Oculto · fijo','hidden_slow':'Oculto · cambio lento',
              'hidden_switch':'Oculto · cambio brusco','hidden_profile':'Oculto · perfil extendido',
              'profile_epa':'EPA · perfil publicado','profile_eva':'EVA · perfil publicado',
-             'profile_eva_mobile':'EVA · Doppler aproximado','direct':'Calibrado, sin ecualización',
-             'ls':'Ecualizador LS','lms':'LMS','nlms':'NLMS','hard':'Dura','soft':'Blanda · LLR',
+             'profile_eva_mobile':'EVA · Doppler aproximado','direct':'Compensación sin cancelar ecos',
+             'ls':'LS con pilotos','lms':'LMS',
              'ridge':'MAP con previa gaussiana','estimated_mmse':'MMSE · canal estimado',
              'wiener_oracle':'Wiener · referencia ideal','visualize':'Visualizar errores',
              'reliable':'CRC y retransmisiones'}
@@ -298,37 +308,27 @@ with setup, st.container(key='panel_enlace'):
                                                    disabled=cfg['channel_estimator']!='kalman')
     with eq_col:
         block('R2 Ecualización')
-        equalizers = ['direct','ls','zf','estimated_mmse','lms','nlms']
-        if not cfg['channel'].startswith('hidden') and cfg['channel']!='profile_eva_mobile':
-            equalizers.append('wiener_oracle')
-        elif st.session_state.get('cfg_equalizer')=='wiener_oracle':
+        fixed_public = not cfg['channel'].startswith('hidden') and cfg['channel']!='profile_eva_mobile'
+        equalizers = PANEL_EQUALIZERS if fixed_public else PANEL_EQUALIZERS[:-1]
+        if st.session_state.get('cfg_equalizer',defaults['equalizer']) not in equalizers:
             st.session_state['cfg_equalizer'] = 'ls'
         cfg['equalizer'] = select('Ecualizador','equalizer',equalizers)
-        adaptive = cfg['equalizer'] in ('lms','nlms')
+        adaptive = cfg['equalizer']=='lms'
         length,delay,step = st.columns(3,gap='small')
         with length:
             cfg['equalizer_length'] = integer('Longitud M','equalizer_length',1,64)
         with delay:
             cfg['delay'] = integer('Retardo D','delay',0,63)
         with step:
-            cfg['step'] = decimal('Paso LMS/NLMS','step',.00001,1.99,.01,'%.5f',disabled=not adaptive)
-    with demod_col:
-        block('R3 Demodulación')
-        convolutional = cfg['coding']=='convolutional'
-        if not convolutional:
-            st.session_state['cfg_decoder_decision'] = 'hard'
-        cfg['decoder_decision'] = select('Decisión de Viterbi','decoder_decision',['hard','soft'],
-                                         disabled=not convolutional)
-        block('R13 Calibración LLR')
-        cfg['calibration_symbols'] = integer('Pilotos reservados','calibration_symbols',8,512,
-                                              disabled=cfg['decoder_decision']!='soft')
-    with eq_col:
-        tracking = adaptive and cfg['decoder_decision']=='hard'
-        # Dibujar este control después de conocer la decisión en R3.
-        if not tracking:
+            cfg['step'] = decimal('Paso LMS','step',.00001,1.99,.01,'%.5f',disabled=not adaptive)
+        if not adaptive:
             st.session_state['cfg_decision_directed'] = False
         cfg['decision_directed'] = st.checkbox('Seguir en datos',value=defaults['decision_directed'],
-            key='cfg_decision_directed',help=FIELD_HELP['decision_directed'],disabled=not tracking)
+            key='cfg_decision_directed',help=FIELD_HELP['decision_directed'],disabled=not adaptive)
+    with demod_col:
+        block('R3 Demodulación',fixed=True)
+    cfg['decoder_decision'] = 'hard'
+    convolutional = cfg['coding']=='convolutional'
     with decoding_col:
         block('R4 Desaleatorización',fixed=True)
         block('R5 Desentrelazado',fixed=True)
@@ -508,8 +508,8 @@ def show_run(source,cfg,run_folder,seed,metrics):
         received.image(str(run_folder/'recibida.png'),caption='Recibida · gris en bloques no entregados',width=260)
     st.caption(f"Bytes entregados: {metrics['valid_bytes']} / {metrics['source_bytes']}. "
                f"Paquetes sin entregar por límite: {metrics.get('exhausted_packets',0)}.")
-    if metrics.get('diverged_chunks',0) or metrics.get('calibration_failed_chunks',0):
-        st.warning('Hay entrenamientos divergentes o calibraciones inválidas. Revisa los parámetros del receptor.')
+    if metrics.get('diverged_chunks',0):
+        st.warning('Hay entrenamientos divergentes. Revisa los parámetros del receptor.')
 
     for title,filenames,help_keys in (
         ('Constelación y distribución de amplitud',('constelacion','amplitud'),
@@ -557,7 +557,13 @@ def show_results(folder,controls):
                                       key=f'seed_{folder.name}',help=UI_HELP['result_seed'])
         seed = scope_choice if isinstance(scope_choice,int) else None
     with config.popover('Ver configuración'):
-        st.json(cfg.to_dict())
+        settings = {key:value for key,value in cfg.to_dict().items() if key not in INTERNAL_DECODER_FIELDS}
+        if cfg.equalizer not in PANEL_EQUALIZERS or cfg.decoder_decision!='hard':
+            st.caption('Esta simulación histórica utilizó ajustes de recepción de una versión anterior. '
+                       'Los ajustes originales están en el JSON exportado.')
+            if cfg.equalizer not in PANEL_EQUALIZERS:
+                settings.pop('equalizer')
+        st.json(settings)
 
     channel_level = f'Es/N₀ = {cfg.esn0_db:g} dB' if cfg.noise_enabled else 'ruido desactivado'
     scope = f'{len(paths)} semillas' if seed is None else f'Semilla {seed}'
@@ -610,9 +616,10 @@ def undo_delete():
 if results_tab.open or history.open:
     saved = list_experiments(RESULTS)
     names = {path:simulation_label(path) for path in saved}
-    notice = st.session_state.pop('notice', None)
-    if notice:
-        (st.success if notice[0]=='success' else st.error)(notice[1])
+
+notice = st.session_state.pop('notice', None)
+if notice:
+    getattr(st,notice[0])(notice[1])
 
 if results_tab.open:
     with results_tab:
