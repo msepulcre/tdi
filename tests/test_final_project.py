@@ -47,7 +47,8 @@ def test_complex_noise_and_bpsk_theoretical_ber():
     assert actual==pytest.approx(theory,abs=.0015)
 
 
-@pytest.mark.parametrize('scenario',['known_multipath','hidden_fixed','hidden_slow','hidden_switch'])
+@pytest.mark.parametrize('scenario',['known_multipath','hidden_fixed','hidden_slow','hidden_switch',
+                                     'hidden_case_a','hidden_case_b','hidden_case_c'])
 def test_channel_clock_and_memory_independent_of_call_partition(scenario):
     cfg = LinkConfig(channel=scenario,noise_enabled=False)
     x = np.random.default_rng(551).normal(size=5000).astype(complex)
@@ -56,6 +57,22 @@ def test_channel_clock_and_memory_independent_of_call_partition(scenario):
     split = np.r_[channel.transmit(x[:12]),channel.transmit(x[12:4090]),channel.transmit(x[4090:])]
     assert np.allclose(split,whole)
     assert channel.clock==5000
+
+
+@pytest.mark.parametrize(('scenario','length','varies'),[
+    ('hidden_case_a',6,False),('hidden_case_b',6,True),('hidden_case_c',5,False),
+])
+def test_case_channels_keep_realization_out_of_metadata(scenario,length,varies):
+    cfg = LinkConfig(channel=scenario,seed=101,noise_enabled=False)
+    channel = FIRChannel(cfg)
+    impulse = np.r_[1.,np.zeros(31)]
+    first = channel.transmit(impulse)
+    channel.advance(5000)
+    second = channel.transmit(impulse)
+    assert np.count_nonzero(first)==(5 if varies else length)
+    assert len(channel.h)==length
+    assert bool(not np.allclose(first,second))==varies
+    assert set(channel.public_metadata())=={'visibility','note'}
 
 
 def test_complex_ls_and_wiener_conjugations():

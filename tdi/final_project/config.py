@@ -49,7 +49,8 @@ class LinkConfig:
                  'coding':('none','hamming','reed_solomon','convolutional','secded'),
                  'modulation':('BPSK','QPSK','16-QAM'),
                  'channel':('known_flat','known_multipath','hidden_fixed','hidden_slow','hidden_switch',
-                            'profile_epa','profile_eva','profile_eva_mobile','hidden_profile'),
+                            'profile_epa','profile_eva','profile_eva_mobile','hidden_profile',
+                            'hidden_case_a','hidden_case_b','hidden_case_c'),
                  'equalizer':('direct','ls','lms','nlms','zf','estimated_mmse','wiener_oracle'),
                  'channel_estimator':('ls','ridge','kalman'),
                  'delivery_mode':('visualize','reliable'),'decoder_decision':('hard','soft')}

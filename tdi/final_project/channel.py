@@ -7,16 +7,28 @@ import numpy as np
 from .profiles import make_profile,SOURCE_URL
 
 
+HIDDEN_FIXED_CASES = {
+    'hidden_case_a': (.16+.12j, -.14+.10j, .09-.17j, .91+.12j, .27-.20j, -.15-.07j),
+    'hidden_case_c': (.22-.18j, .72+.20j, -.33+.30j, .12-.22j, .14+.06j),
+}
+
+
 class FIRChannel:
     def __init__(self, config):
         self.config = config
         rng = np.random.default_rng(np.random.SeedSequence([config.seed,931]))
         self.profile = None
         self.paths = None
-        if config.channel.startswith('profile_') or config.channel=='hidden_profile':
+        self.period_ns = 500. if config.channel=='hidden_case_b' else config.symbol_period_ns
+        self.mobile_profile = config.channel in ('profile_eva_mobile','hidden_case_b')
+        if config.channel.startswith('profile_') or config.channel in ('hidden_profile','hidden_case_b'):
             self.profile = 'EPA' if config.channel=='profile_epa' else 'EVA'
-            self.h,self.path_indices,self.amplitudes,self.paths = make_profile(self.profile,config.symbol_period_ns,rng)
-            self.frequencies = config.doppler_hz*rng.uniform(-1,1,len(self.amplitudes))
+            self.h,self.path_indices,self.amplitudes,self.paths = make_profile(self.profile,self.period_ns,rng)
+            doppler = 300. if config.channel=='hidden_case_b' else config.doppler_hz
+            self.frequencies = doppler*rng.uniform(-1,1,len(self.amplitudes))
+        elif config.channel in HIDDEN_FIXED_CASES:
+            self.h = np.array(HIDDEN_FIXED_CASES[config.channel])
+            self.h *= np.exp(1j*rng.uniform(-.25,.25,len(self.h)))
         elif config.channel.startswith('hidden'):
             self.h = np.array([.85+.22j,.42-.28j,-.17+.12j])
             self.h *= np.exp(1j*rng.uniform(-.2,.2,len(self.h)))
@@ -59,9 +71,9 @@ class FIRChannel:
         combined = np.r_[self.previous,x]
         n = self.clock + np.arange(len(x))
         taps = np.broadcast_to(self.h,(len(x),len(self.h))).copy()
-        if self.config.channel=='profile_eva_mobile':
+        if self.mobile_profile:
             taps[:] = 0
-            seconds = n*self.config.symbol_period_ns*1e-9
+            seconds = n*self.period_ns*1e-9
             for k,amplitude,frequency in zip(self.path_indices,self.amplitudes,self.frequencies):
                 taps[:,k] += amplitude*np.exp(2j*np.pi*frequency*seconds)
         elif self.config.channel=='hidden_slow':

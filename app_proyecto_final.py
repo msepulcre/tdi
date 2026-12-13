@@ -174,6 +174,7 @@ def select(label,field,options,disabled=False):
              'known_flat':'Conocido · sin memoria','known_multipath':'Conocido · multitrayecto',
              'hidden_fixed':'Oculto · fijo','hidden_slow':'Oculto · cambio lento',
              'hidden_switch':'Oculto · cambio brusco','hidden_profile':'Oculto · perfil extendido',
+             'hidden_case_a':'Oculto · caso A','hidden_case_b':'Oculto · caso B','hidden_case_c':'Oculto · caso C',
              'profile_epa':'EPA · perfil publicado','profile_eva':'EVA · perfil publicado',
              'profile_eva_mobile':'EVA · Doppler aproximado','direct':'Compensación sin cancelar ecos',
              'ls':'LS con pilotos','lms':'LMS',
@@ -272,7 +273,8 @@ with setup, st.container(key='panel_enlace'):
     scenario,coeff,off,noise,snr,period,doppler = st.columns([1.62,1.42,1.05,.75,1,1,1], gap='small')
     with scenario:
         cfg['channel'] = select('Escenario','channel',['known_flat','known_multipath','profile_epa',
-            'profile_eva','profile_eva_mobile','hidden_fixed','hidden_slow','hidden_switch','hidden_profile'])
+            'profile_eva','profile_eva_mobile','hidden_case_a','hidden_case_b','hidden_case_c',
+            'hidden_fixed','hidden_slow','hidden_switch','hidden_profile'])
     public_taps = cfg['channel'].startswith('known_')
     profile = cfg['channel'].startswith('profile_') or cfg['channel']=='hidden_profile'
     with coeff:

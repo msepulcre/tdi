@@ -567,10 +567,11 @@ imágenes de inspección en un canal desconocido y telemetría con retorno retar
 Las especificaciones se indican en el guion y se resumen en
 `GUIA_ALUMNADO_PROYECTO.md`. Se emplean modelos equivalentes de banda base.
 
-Se comparan configuraciones completas mediante controles de parámetros,
-análisis de la aportación de un bloque y dimensionado. Como mínimo se estudian
-ocho configuraciones distintas por caso. Se utilizan semillas reservadas para
-validar el diseño seleccionado en sus dos condiciones. Para comprobar los
+Cada caso tiene un canal multitrayecto de referencia y un escenario de
+transferencia en el panel: **Oculto · caso A**, **Oculto · caso B** u
+**Oculto · caso C**. A usa un FIR publicado; B, EVA; C, EPA. Se estudian cinco
+series de referencia y tres en el canal oculto, incluido el traslado sin cambiar
+el diseño. Se utilizan semillas reservadas para validar en los dos canales. Para comprobar los
 límites, consultad las medias por semilla en **Medias y dispersión entre semillas**.
 Las fuentes comunes se conservan en `datos/proyecto_final/`.
 
