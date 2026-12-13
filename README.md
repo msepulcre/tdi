@@ -31,10 +31,10 @@ python -m streamlit run app_proyecto_final.py --server.address 127.0.0.1 --brows
 Abrir un navegador y escribir `http://127.0.0.1:8501/` en la barra de direcciones.
 Mantener la consola abierta mientras se utiliza el panel.
 
-Seleccionar fuente, compresión, código, modulación, canal y receptor; pulsar
-**Transmitir**. Se muestran el texto o imagen recibidos, las constelaciones,
-errores, fiabilidad y rendimiento útil. El botón **Guardar experimento con CSV
-y gráficas** conserva el ensayo completo en una carpeta nueva.
+En **Configuración del sistema**, selecciona los ajustes y pulsa **Simular una
+vez** para usar la semilla inicial. **Simular varias semillas** repite los ajustes
+y contrasta las medias con los límites. Consulta la reconstrucción y las gráficas
+en **Resultados**. Guarda la última simulación con un nombre en **Ensayos**.
 
 El modo de entrega permite visualizar daños en un solo envío o usar CRC con
 retransmisiones limitadas. El retorno ACK/NACK se modela ideal, con duración y
@@ -84,7 +84,7 @@ perforado en la práctica y comprobaciones de referencia.
 - Perfiles EPA/EVA publicados y adaptados a una rejilla de símbolos; variante móvil
   con Doppler por trayecto y escenario oculto extendido.
 - Evaluación de objetivos con varias semillas, guardando cada ensayo completo.
-- Panel apaisado con todos los controles de configuración en una vista.
+- Panel apaisado con transmisor, canal, receptor, entrega y simulación en la misma pestaña.
 
 [GUIA_ALUMNADO_PROYECTO.md](GUIA_ALUMNADO_PROYECTO.md) resume los casos de estudio,
 los resultados que se deben presentar y la exposición oral.

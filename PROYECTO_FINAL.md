@@ -46,7 +46,7 @@ Cada paquete de fuente origina su propia trama; los fragmentos de una misma tram
 ![Transformación de bytes de fuente en paquetes, tramas, palabras de código y fragmentos](docs/unidades_proyecto_final.svg)
 
 ## Parámetros de diseño y opciones de configuración
-Cada apartado describe una función del diagrama, su entrada, su salida y las decisiones disponibles. Los valores se seleccionan en Configurar, salvo los controles del experimento. Los casos fijan parte de ellos. Los bloques inversos utilizan las elecciones correspondientes del transmisor y los elementos de formato fijo no tienen un control independiente.
+Cada apartado describe una función del diagrama, su entrada, su salida y las decisiones disponibles. Los valores se seleccionan en Configuración del sistema. Los casos fijan parte de ellos. Los bloques inversos utilizan las elecciones correspondientes del transmisor y los elementos de formato fijo no tienen un control independiente.
 
 ### Fuente de información (T1)
 La entrada es un texto, una imagen o una tabla de telemetría. La salida es una **cadena de bytes**, todavía sin dividir en paquetes. El texto y el CSV se representan en UTF-8. Una imagen se convierte en píxeles RGB de un byte por componente, en orden R, G, B y por filas; se transmiten sus píxeles, no el contenedor PNG o JPEG. El tipo y las dimensiones de la fuente se conservan para representarla en el destino.
@@ -232,7 +232,9 @@ El retorno se modela ideal, sin errores ni pérdidas. Su duración y espera se c
 ### Control de los experimentos
 La semilla es un entero entre 0 y 2^32-1 que determina ruido, pilotos, secuencia de aleatorización y, cuando corresponde, realización del canal. Debe conservarse con la fuente y la configuración.
 
-En Evaluar se elige el número de repeticiones, entre 3 y 20, y los límites de tasa de error, tasa útil y latencia con los que se contrastan las medias. Son controles del experimento, no bloques de transformación de la información. Cambiar los objetivos del panel no modifica las especificaciones del caso.
+La semilla inicial se usa en **Simular una vez**. **Simular varias semillas**
+repite los ajustes visibles de 3 a 20 veces, desde la semilla inicial y con
+las siguientes consecutivas. Cada ejecución recalcula el enlace con su semilla.
 
 ## Interfaz de usuario
 
@@ -240,12 +242,17 @@ Los comandos de inicio se ejecutan en una consola. Después se abre un navegador
 y se introduce `http://127.0.0.1:8501/` en la barra de direcciones. La consola
 mantiene el programa en ejecución y el navegador muestra la interfaz.
 
-Seleccionar parámetros en **Configurar** y pulsar **Transmitir**. Cambiar controles
-prepara el siguiente ensayo y conserva los resultados anteriores hasta ejecutar.
-**Destino** muestra la reconstrucción; **Diagnóstico**, las medidas y gráficas;
-**Ensayos** guarda, carga y compara simulaciones; **Evaluar** repite la última
-configuración ejecutada con varias semillas. El signo **?** proporciona ayuda
-local y **Guía** permite consultar o descargar este manual.
+**Configuración del sistema** muestra transmisor, canal y receptor en filas.
+Las etapas del transmisor y el receptor avanzan de izquierda a derecha. Los
+campos específicos se habilitan según los algoritmos elegidos. El botón
+**Restablecer parámetros** recupera los ajustes iniciales, la fuente de texto
+de ejemplo, las repeticiones y los límites.
+
+**Resultados** reúne la reconstrucción, las métricas y el diagnóstico. En
+una serie se muestran las medias y los valores por semilla. Seleccionar una
+semilla permite inspeccionar su reconstrucción y sus gráficas. **Ensayos**
+permite nombrar y guardar la última simulación, cargarla, compararla o
+descargarla. **Guía** contiene el manual y cada campo tiene una ayuda **?**.
 
 ## Métricas de evaluación
 
@@ -491,36 +498,27 @@ Guarda los ensayos individuales en el historial y un resumen CSV/PNG/PDF bajo
 1 y 3 retransmisiones. Utiliza un enlace plano, QPSK y Hamming. Las medias son
 descriptivas; deben repetirse en otros canales y condiciones antes de generalizar.
 
-## Panel compacto y evaluación de objetivos
+## Simulación y ensayos guardados
 
-Configurar presenta en una vista las filas del transmisor y del receptor, el
-canal y el control de entrega. Los bloques usan los identificadores del guion.
-Las otras pestañas muestran resultados, diagnóstico, ensayos, evaluación y guía.
-Sólo se muestra una gráfica de diagnóstico a la vez. Los datos extensos permanecen en tablas acotadas y descargas, sin recortes.
-Los puntos de partida son configuraciones válidas para explorar, no soluciones
-óptimas. Se conserva la última transmisión al modificar controles o aplicar un
-punto de partida; sólo **Transmitir** cambia los resultados.
+Ambos botones ejecutan los ajustes visibles. El número de repeticiones y los
+límites se aplican al pulsar **Simular varias semillas**. Por ejemplo, una
+semilla inicial de 101 y tres repeticiones usan 101, 102 y 103. Se comparan
+las medias observadas de PER, tasa útil y latencia con los límites. El
+desglose por semilla se puede descargar en CSV desde **Resultados**.
 
-Cada campo y métrica incluye un signo **?** junto a su etiqueta. Al pasar el
-puntero o activar el icono se muestra una ayuda breve: significado, unidades,
-coste y cuándo actúa el parámetro. En **Guía** se consulta el manual HTML completo
-en el propio panel o se descarga para abrirlo sin conexión. La copia local es
-`docs/manual_proyecto_final.html`; se regenera con
-`python -m experiments.generar_manual` a partir de este documento y las ayudas.
+El panel guarda archivos al pulsar **Guardar última simulación** e indicar
+un nombre. Una serie cuenta como un ensayo. Su ZIP incluye el resumen y
+las salidas de cada semilla. Las carpetas de versiones anteriores pueden
+aparecer bajo el nombre «Repetición de una serie anterior». Eliminar un
+ensayo lo mueve a la carpeta `.papelera` dentro del directorio de resultados.
+Se puede deshacer la última eliminación desde la pestaña **Ensayos**.
 
-En **Evaluar** se utiliza la configuración realmente ejecutada y la misma fuente,
-con 3–20 semillas consecutivas. Cada ejecución se guarda íntegra. El resumen
-compara medias observadas de error de paquete, goodput y latencia con objetivos
-elegidos, y presenta la dispersión entre semillas. No certifica probabilidades
-de error ni garantiza generalización. La compresión puede hacer que los bits
-**originales** útiles por uso superen los bits por símbolo de la modulación.
+La herramienta de línea de comandos guarda cada ejecución y el resumen
+en `resultados/proyecto_final/evaluaciones/`.
 
 ```text
 python -m experiments.evaluar_diseno CARPETA_DEL_ENSAYO --trials 3 --packet-error-max 0.1 --goodput-min 0.1 --latency-max 10000
 ```
-
-Los resúmenes se conservan en `resultados/proyecto_final/evaluaciones/`, con
-`evaluacion.json` y `ensayos.csv`. En el GUI pueden descargarse sus recuentos.
 
 ## Interpretación de métricas
 

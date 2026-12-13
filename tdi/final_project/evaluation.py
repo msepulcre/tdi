@@ -21,25 +21,21 @@ class DesignGoals:
         return self
 
 
-def evaluate_design(source,config,goals,trials=3,base='resultados/proyecto_final',progress=None):
+def _evaluate(source,config,goals,trials,collect,progress):
     goals.validate()
     config.validate()
     if type(trials) is not int or not 3<=trials<=20 or config.seed+trials-1>2**32-1:
         raise ValueError('Usar entre 3 y 20 semillas consecutivas válidas')
-    base = Path(base).resolve()
-    folder_root = base/'evaluaciones'
-    folder_root.mkdir(parents=True,exist_ok=True)
-    folder = Path(tempfile.mkdtemp(prefix='evaluacion_',dir=folder_root))
     rows = []
     for i in range(trials):
         cfg = replace(config,seed=config.seed+i)
         result = simulate(source,cfg)
-        saved = save_experiment(result,base,f'evaluacion_{folder.name}_{i+1}')
         m = result.metrics
         rows.append({'seed':cfg.seed,'packets':m['packets'],'packet_error_rate':m['packet_error_rate'],
                      'goodput_bits_per_use':m['goodput_exact_blocks_bits_per_use'],
                      'latency_symbols':m['mean_packet_latency_symbols'],
-                     'exact_reconstruction':m['exact_reconstruction'],'experiment_folder':saved.name})
+                     'exact_reconstruction':m['exact_reconstruction']})
+        rows[-1].update(collect(result, i))
         if progress:
             progress(i+1,trials)
     summary = {}
@@ -53,6 +49,29 @@ def evaluate_design(source,config,goals,trials=3,base='resultados/proyecto_final
     report = {'schema':1,'trials':trials,'goals':asdict(goals),'config':config.to_dict(),
               'source':source.metadata(),'summary':summary,'checks':checks,'all_met_in_sample':all(checks.values()),
               'note':'Objetivos comparados con medias observadas; no certifican probabilidades ni rendimiento fuera de la muestra.'}
+    return report, rows
+
+
+def simulate_series(source, config, goals, trials, progress=None):
+    """Repite la configuración y devuelve los resultados sin escribir en disco."""
+    results = []
+    def collect(result, _index):
+        results.append(result)
+        return {}
+    report, rows = _evaluate(source,config,goals,trials,collect,progress)
+    return report, rows, results
+
+
+def evaluate_design(source,config,goals,trials=3,base='resultados/proyecto_final',progress=None):
+    """Conserva las salidas por semilla de la herramienta de línea de comandos."""
+    base = Path(base).resolve()
+    folder_root = base/'evaluaciones'
+    folder_root.mkdir(parents=True,exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix='evaluacion_',dir=folder_root))
+    def collect(result, index):
+        saved = save_experiment(result,base,f'evaluacion_{folder.name}_{index+1}')
+        return {'experiment_folder':saved.name}
+    report, rows = _evaluate(source,config,goals,trials,collect,progress)
     write_csv(folder/'ensayos.csv',rows)
     write_json(folder/'evaluacion.json',report)
     return report,folder

@@ -216,12 +216,12 @@ def test_gui_reliable_delivery_controls_save_and_reload(tmp_path,monkeypatch):
     app = Path(__file__).resolve().parents[1]/'app_proyecto_final.py'
     at = AppTest.from_file(str(app),default_timeout=45).run()
     assert not at.exception
-    at.selectbox(key='cfg_delivery_mode').select('reliable')
+    at.selectbox(key='cfg_delivery_mode').select('reliable').run()
     at.number_input(key='cfg_max_retransmissions').set_value(3)
     at.number_input(key='cfg_feedback_symbols').set_value(24)
     at.number_input(key='cfg_turnaround_symbols').set_value(40)
     at.checkbox(key='cfg_noise_enabled').uncheck()
-    next(b for b in at.button if b.label=='Transmitir').click().run()
+    next(b for b in at.button if b.label=='Simular una vez').click().run()
     assert not at.exception
     result = at.session_state['result']
     assert result.config.delivery_mode=='reliable'
@@ -229,9 +229,10 @@ def test_gui_reliable_delivery_controls_save_and_reload(tmp_path,monkeypatch):
     assert result.metrics['ack_messages']==result.metrics['packets']
     assert result.metrics['feedback_channel_uses']==24*result.metrics['packets']
     assert any(m.label=='Retransmisiones' for m in at.metric)
-    next(b for b in at.button if b.label=='Guardar experimento con CSV y gráficas').click().run()
+    next(w for w in at.text_input if w.label=='Nombre del ensayo').set_value('Ensayo de prueba')
+    next(b for b in at.button if b.label=='Guardar última simulación').click().run()
     assert not at.exception
-    path = at.session_state['saved_path']
+    path = at.session_state['saved_choice']
     assert (path/'intentos.csv').exists()
     next(b for b in at.button if b.label=='Cargar fuente y configuración').click().run()
     assert not at.exception

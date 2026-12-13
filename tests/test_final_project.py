@@ -183,16 +183,17 @@ def test_gui_transmit_does_not_run_on_control_changes(tmp_path,monkeypatch):
     at = AppTest.from_file(str(app),default_timeout=45).run()
     assert not at.exception
     assert 'result' not in at.session_state
-    button = next(b for b in at.button if b.label=='Transmitir')
+    button = next(b for b in at.button if b.label=='Simular una vez')
     button.click().run()
     assert not at.exception
     first = at.session_state['result']
     at.selectbox(key='cfg_modulation').select('16-QAM').run()
     assert not at.exception
     assert at.session_state['result'].config.modulation==first.config.modulation
-    next(b for b in at.button if b.label=='Guardar experimento con CSV y gráficas').click().run()
+    next(w for w in at.text_input if w.label=='Nombre del ensayo').set_value('Ensayo de prueba')
+    next(b for b in at.button if b.label=='Guardar última simulación').click().run()
     assert not at.exception
-    folder = at.session_state['saved_path']
+    folder = at.session_state['saved_choice']
     assert folder.parent==tmp_path/'ensayos'
     assert json.loads((folder/'configuracion.json').read_text(encoding='utf-8'))['config']['modulation']=='QPSK'
     next(b for b in at.button if b.label=='Cargar fuente y configuración').click().run()

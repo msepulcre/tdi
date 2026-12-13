@@ -99,7 +99,7 @@ def test_gui_telemetry_uses_the_complete_common_source(tmp_path,monkeypatch):
     root = Path(__file__).resolve().parents[1]
     at = AppTest.from_file(str(root/'app_proyecto_final.py'),default_timeout=45).run()
     at.selectbox(key='src_kind').select('Telemetría de ejemplo')
-    next(b for b in at.button if b.label=='Transmitir').click().run()
+    next(b for b in at.button if b.label=='Simular una vez').click().run()
     assert not at.exception
     assert at.session_state['result'].source.data==(root/'datos/proyecto_final/telemetria_prueba.csv').read_bytes()
     assert len(at.session_state['result'].source.data)==1668

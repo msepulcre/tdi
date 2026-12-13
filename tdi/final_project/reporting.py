@@ -147,7 +147,7 @@ def code_provenance(root, destination):
             'code_sha256':hashes}
 
 
-def save_experiment(result, base, label='experimento'):
+def save_experiment(result, base, label='ensayo', *, series=None):
     base = Path(base).resolve()
     base.mkdir(parents=True,exist_ok=True)
     safe_label = re.sub(r'[^\w-]+','_',label).strip('_')[:60] or 'experimento'
@@ -189,7 +189,19 @@ def save_experiment(result, base, label='experimento'):
     provenance = code_provenance(root,staging/'codigo')
     write_json(staging/'entorno.json',provenance)
     (staging/'requirements-ejecucion.txt').write_text('\n'.join(f'{k}=={v}' for k,v in provenance['packages'].items() if v)+'\n',encoding='utf-8')
+    if series is not None:
+        report, rows, results = series
+        summary_rows = []
+        for index, (row, run) in enumerate(zip(rows, results)):
+            relative = '.'
+            if index:
+                folder = save_experiment(run, staging/'repeticiones', f'semilla_{run.config.seed}')
+                relative = folder.relative_to(staging).as_posix()
+            summary_rows.append({**row, 'carpeta':relative})
+        write_csv(staging/'ensayos.csv',summary_rows)
+        write_json(staging/'evaluacion.json',report)
     write_json(staging/'experimento.json',{'schema':3,'label':label,'saved_at':now.isoformat(),
+         'runs':1 if series is None else len(series[2]),
          'status':'complete','scatter_note':'Hasta 10000 muestras iniciales; resto de métricas usa todos los datos.',
          'delivery_mode':result.metrics.get('delivery_mode','visualize'),
          'feedback_model':'ideal_error_free' if result.metrics.get('delivery_mode')=='reliable' else 'none',
@@ -221,3 +233,19 @@ def list_experiments(base):
     base = Path(base)
     return sorted((p for p in base.glob('*') if p.is_dir() and not p.name.startswith('.')
                    and (p/'experimento.json').exists()),reverse=True)
+
+
+def trash_experiment(base, folder):
+    """Retira un ensayo de la lista moviéndolo a la papelera local."""
+    base = Path(base).resolve()
+    folder = Path(folder)
+    if folder.parent.resolve() != base or folder not in list_experiments(folder.parent):
+        raise ValueError('Selecciona un ensayo de la carpeta de resultados')
+    if folder.resolve().parent != base or folder.is_symlink() or folder.is_junction():
+        raise ValueError('El ensayo debe ser una carpeta local de resultados')
+    trash = base/'.papelera'
+    trash.mkdir(exist_ok=True)
+    if trash.resolve().parent != base or trash.is_symlink() or trash.is_junction():
+        raise ValueError('La papelera debe estar dentro de la carpeta de resultados')
+    target = trash/f'{uuid4().hex[:8]}_{folder.name}'
+    return folder.rename(target), base/folder.name
