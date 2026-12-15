@@ -11,6 +11,14 @@ entrega se resumen en [GUIA_ALUMNADO_PROYECTO.md](GUIA_ALUMNADO_PROYECTO.md).
 
 ## Preparación del proyecto final
 
+En Windows, haz doble clic en [Abrir_simulador.cmd](Abrir_simulador.cmd) desde
+la carpeta del repositorio. La primera vez crea `.venv` e instala los paquetes
+si hacen falta. Después abre el simulador en el navegador. Si falta Python 3.12,
+instálalo desde el enlace de abajo, marca **Add Python to PATH** y vuelve a
+abrir el archivo. Mantén abierta la ventana de comandos mientras usas el panel.
+
+## Preparación manual
+
 Instala [Python 3.12](https://www.python.org/downloads/release/python-31210/) y
 abre una terminal en la raíz del repositorio, donde están
 `requirements-proyecto-final.txt` y `app_proyecto_final.py`. Ejecuta los
