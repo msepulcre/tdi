@@ -12,7 +12,9 @@ proporcionada por el profesor. Un integrante lo crea e invita al resto de
 miembros y al profesor (`msepulcre`) como colaboradores. Todos clonan ese mismo
 repositorio y utilizan el código de la plantilla.
 
-Los comandos del README se ejecutan en una consola desde la raíz del repositorio.
+Seguid la sección de [preparación del README](README.md#preparación-del-proyecto-final)
+para crear `.venv` con Python 3.12, instalar los paquetes y comprobar el entorno.
+Los comandos se ejecutan en una consola desde la raíz del repositorio.
 Después de iniciar Streamlit, se abre un navegador web y se introduce
 `http://127.0.0.1:8501/` en la barra de direcciones. La consola mantiene la
 aplicación en ejecución; el navegador muestra el panel.

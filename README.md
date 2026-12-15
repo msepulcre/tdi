@@ -9,27 +9,53 @@ plantilla completa proporcionada por el profesor. Un integrante invita al resto
 del equipo y al profesor como colaboradores. Los casos y las condiciones de
 entrega se resumen en [GUIA_ALUMNADO_PROYECTO.md](GUIA_ALUMNADO_PROYECTO.md).
 
-## Preparación
+## Preparación del proyecto final
 
-```text
-conda env create -f environment.yml
-conda activate tdi
-python comprobar_entorno.py
-python -m pytest
+Instala [Python 3.12](https://www.python.org/downloads/release/python-31210/) y
+abre una terminal en la raíz del repositorio, donde están
+`requirements-proyecto-final.txt` y `app_proyecto_final.py`. Ejecuta los
+comandos de tu sistema. El primer comando debe mostrar Python 3.12.
+
+### Windows (CMD o PowerShell)
+
+```cmd
+py -3.12 --version
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-proyecto-final.txt
+.\.venv\Scripts\python.exe comprobar_entorno.py
 ```
 
-Si ya existe el entorno: `conda env update -f environment.yml --prune`.
-Como alternativa, con Python 3.12 puede crearse un entorno virtual e instalar
-`requirements-proyecto-final.txt`. Ejecutar los comandos desde la raíz del repositorio.
+Si `py` no se reconoce, abre una consola nueva después de instalar Python.
+Si `python --version` muestra Python 3.12, puedes crear el entorno con
+`python -m venv .venv`.
+
+### macOS y Linux
+
+```sh
+python3.12 --version
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements-proyecto-final.txt
+.venv/bin/python comprobar_entorno.py
+```
+
+La comprobación debe mostrar **Entorno TDI preparado**. Para ejecutar las
+pruebas del repositorio, usa el mismo intérprete con `-m pytest -q`.
 
 ## Panel del proyecto final
 
-```text
-python -m streamlit run app_proyecto_final.py --server.address 127.0.0.1 --browser.gatherUsageStats false
+```cmd
+.\.venv\Scripts\python.exe -m streamlit run app_proyecto_final.py --server.address 127.0.0.1
 ```
 
-Abrir un navegador y escribir `http://127.0.0.1:8501/` en la barra de direcciones.
-Mantener la consola abierta mientras se utiliza el panel.
+En macOS y Linux, usa el intérprete de la otra ruta.
+
+```sh
+.venv/bin/python -m streamlit run app_proyecto_final.py --server.address 127.0.0.1
+```
+
+Si el navegador no se abre automáticamente, abre `http://127.0.0.1:8501/` o
+la dirección local que indique la consola. Mantén la consola abierta mientras
+usas el panel y pulsa `Ctrl+C` para detenerlo.
 
 En **Configuración del sistema**, elige los ajustes, escribe un nombre y pulsa
 **Simular**. Se guardan la configuración, los CSV y las gráficas de todas las
@@ -45,7 +71,8 @@ Cada campo y métrica tiene un signo **?** con una explicación emergente. En
 Las imágenes cargadas y el ejemplo integrado se transmiten en RGB, sin el
 contenedor PNG/JPEG; se mantiene la carga de ensayos antiguos en gris.
 
-También puede ejecutarse el mismo motor sin interfaz:
+También puede ejecutarse el mismo motor sin interfaz. En los ejemplos siguientes,
+sustituye `python` por la ruta del intérprete del entorno de tu sistema.
 
 ```text
 python -m experiments.proyecto_final --demo text --label primera_prueba
