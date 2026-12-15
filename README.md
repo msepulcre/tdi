@@ -18,16 +18,39 @@ comandos de tu sistema. El primer comando debe mostrar Python 3.12.
 
 ### Windows (CMD o PowerShell)
 
+Con el lanzador `py`, comprueba que la versión es 3.12 antes de crear el entorno.
+
 ```cmd
 py -3.12 --version
 py -3.12 -m venv .venv
+```
+
+**Si Windows no reconoce `py`**, abre un CMD o PowerShell nuevo fuera de
+Anaconda Prompt y ejecuta `python --version`. Si tampoco se reconoce
+`python`, se abre Microsoft Store o aparece otra versión, instala Python
+3.12 desde el enlace anterior, marca **Add Python to PATH** en el instalador
+y abre otra consola. Si Python 3.12 ya está instalado, puedes volver a abrir
+el instalador, elegir **Modify** y habilitar la opción de PATH.
+
+Cuando `python --version` muestre Python 3.12, crea el entorno desde la raíz
+del repositorio.
+
+```cmd
+python -m venv .venv
+```
+
+Si sigue apareciendo otra versión, usa la ruta completa del `python.exe` de
+Python 3.12 y comprueba su versión antes de crear el entorno. En CMD escribe,
+por ejemplo, `"C:\ruta\de\Python312\python.exe" --version` y luego usa esa
+misma ruta con `-m venv .venv`. En PowerShell antepón `&` a la ruta entre
+comillas en ambos comandos.
+
+Con `.venv` creado, instala los paquetes y comprueba el entorno.
+
+```cmd
 .\.venv\Scripts\python.exe -m pip install -r requirements-proyecto-final.txt
 .\.venv\Scripts\python.exe comprobar_entorno.py
 ```
-
-Si `py` no se reconoce, abre una consola nueva después de instalar Python.
-Si `python --version` muestra Python 3.12, puedes crear el entorno con
-`python -m venv .venv`.
 
 ### macOS y Linux
 
