@@ -8,9 +8,10 @@ seleccionables, las métricas y los casos de estudio.
 ## Repositorio y ejecución
 
 Cada equipo creará un repositorio privado desde la plantilla `msepulcre/tdi`
-proporcionada por el profesor. Un integrante lo crea e invita al resto de
-miembros y al profesor (`msepulcre`) como colaboradores. Todos clonan ese mismo
-repositorio y utilizan el código de la plantilla.
+proporcionada por el profesor. Al crearlo, un integrante marca **Include all
+branches** e invita al resto de miembros y al profesor (`msepulcre`) como
+colaboradores. Todos clonan ese mismo repositorio y seleccionan
+`proyecto-final` en **Current branch** de GitHub Desktop.
 
 En Windows, haced doble clic en `Abrir_simulador.cmd` desde la carpeta del
 repositorio. El script prepara `.venv` si hace falta y abre el simulador.
