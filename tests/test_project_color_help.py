@@ -86,7 +86,8 @@ def test_gui_fields_have_help_and_manual_available(tmp_path,monkeypatch):
     assert not at.exception
     scenarios = at.selectbox(key='cfg_channel').options
     assert scenarios[:2]==['Plano','Multitrayecto']
-    assert scenarios[5:]==[f'Desconocido · caso {case}' for case in 'ABC'] + [
+    assert scenarios[2]=='Multitrayecto · caso A'
+    assert scenarios[6:]==[f'Desconocido · caso {case}' for case in 'ABC'] + [
         f'Desconocido · prueba {index}' for index in range(1,5)]
     for collection in (at.selectbox,at.number_input,at.slider,at.checkbox,at.text_input,at.text_area,at.multiselect):
         for field in collection:
@@ -134,6 +135,28 @@ def test_gui_applies_case_b_speed_and_physical_return_when_switching_profiles(tm
         assert metrics['goodput_mbps']==pytest.approx(metrics['goodput_exact_blocks_bits_per_use']*1000/period)
         assert metrics['mean_packet_latency_ms']==pytest.approx(metrics['mean_packet_latency_symbols']*period/1e6)
         assert {'Tasa bruta (Mbit/s)','Tasa útil (Mbit/s)','Latencia media (ms)'} <= {m.label for m in at.metric}
+
+
+def test_gui_case_a_saves_fixed_conditions_and_selected_speed(tmp_path,monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv('TDI_RESULTS_DIR',str(tmp_path/'ensayos'))
+    root = Path(__file__).resolve().parents[1]
+    at = AppTest.from_file(str(root/'app_proyecto_final.py'),default_timeout=45).run()
+    at.selectbox(key='cfg_channel').select('reference_case_a').run()
+    assert any('Quijote de prueba' in item.value for item in at.markdown)
+    at.selectbox(key='case_a_rate').select(3).run()
+    assert any(item.value=='11.25 dB' for item in at.markdown)
+    at.text_input(key='simulation_name').set_value('Caso A a 3 Msímbolos/s')
+    at.button(key='run').click().run()
+    assert not at.exception and not at.error
+    folder = at.session_state['result_folder']
+    source,config = load_experiment(folder)
+    assert source.data==(root/'datos/proyecto_final/quijote_prueba.txt').read_bytes()
+    assert config.symbol_period_ns==pytest.approx(1000/3)
+    assert config.delivery_mode=='reliable' and config.max_retransmissions==3
+    assert config.feedback_symbols*config.symbol_period_ns==pytest.approx(4000)
+    assert config.turnaround_symbols*config.symbol_period_ns==pytest.approx(8000)
+    assert config.noise_enabled and config.offset==(0.,0.) and config.esn0_db==10.
 
 
 def test_legacy_mobile_case_uses_the_effective_symbol_period(tmp_path):

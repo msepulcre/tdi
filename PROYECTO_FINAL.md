@@ -135,7 +135,7 @@ La entrada es el vector de símbolos transmitidos, incluidos pilotos y guardas. 
 | Coeficientes propios | Entre 1 y 16 coeficientes complejos como pares [I,Q] en Multitrayecto. Plano usa el primero. |
 | Desplazamiento | Valor complejo aditivo [I,Q]. Se estima a partir de pilotos; no representa un error de frecuencia de portadora. |
 | Ruido y E_s/N_0 | Ruido activable; relación entre -20 y 80 dB en el panel, definida antes del canal, no una SNR medida tras él. |
-| Velocidad de símbolo | En los dos escenarios de B se elige 1, 2 o 4 Msímbolos/s. A y C usan 4 Msímbolos/s. El período define la rejilla de retardos. |
+| Velocidad de símbolo | En A se elige de 1 a 5 Msímbolos/s. En B, 1, 2 o 4. C usa 4 Msímbolos/s. El período define la rejilla de retardos. |
 | Doppler máximo | Fijado por el escenario. EPA y EVA publicados tienen fases fijas (0 Hz), la variante EVA móvil usa 70 Hz y **Desconocido · caso B** tiene una variación preconfigurada. |
 
 En **Desconocido · caso B**, estudiad la variación del canal cambiando
@@ -224,8 +224,8 @@ El retorno se modela ideal, sin errores ni pérdidas. Su duración y espera se c
 |---|---|
 | Modo | Visualizar errores: un intento, sin retorno, mostrando contenido decodificable. CRC y retransmisiones: sólo entrega paquetes aceptados y repite los demás hasta el límite. |
 | Retransmisiones | De 0 a 10 reenvíos después del primero. El valor 3 permite hasta cuatro intentos; los casos pueden restringir este rango. |
-| Confirmación | En B se fija en 0,008 ms. En A y C se introduce en períodos de símbolo. Se aplica en CRC/ARQ. |
-| Espera | En B se fija en 0,016 ms. En A y C se introduce en períodos de símbolo. Se aplica en CRC/ARQ. |
+| Confirmación | Fijada en 0,004 ms en A y 0,008 ms en B. En C se introduce en períodos de símbolo. |
+| Espera | Fijada en 0,008 ms en A y 0,016 ms en B. En C se introduce en períodos de símbolo. |
 
 ### Control de la simulación
 La semilla es un entero entre 0 y 2^32-1 que determina ruido, pilotos, secuencia de aleatorización y, cuando corresponde, realización del canal. Debe conservarse con la fuente y la configuración.
@@ -584,12 +584,15 @@ imágenes de inspección en un canal desconocido y telemetría con retorno retar
 Las especificaciones se indican en el guion y se resumen en
 `GUIA_ALUMNADO_PROYECTO.md`. Se emplean modelos equivalentes de banda base.
 
-El primer canal es **Multitrayecto** en A, **EVA** en B y **EPA** en C. Probad
-en él las alternativas del guion para encontrar un diseño completo. Repetid
-el diseño en **Desconocido · caso A**, **Desconocido · caso B** o
-**Desconocido · caso C**, según corresponda. Conservad el transmisor y ajustad
-el receptor si hace falta, respetando las condiciones de cada caso. Podéis
-entregar una configuración común a ambos canales si cumple en los dos.
+En A se diseña por separado para **Multitrayecto · caso A** y **Desconocido · caso A**.
+El panel fija la fuente, el retorno, el máximo de reenvíos y la referencia de
+10 dB a 4 Msímbolos/s. Se conserva la potencia transmitida al variar la velocidad,
+por lo que el Es/N₀ efectivo cambia junto con la rejilla de retardos. Entre las
+alternativas que cumplen se prefiere la menor velocidad; a igualdad de velocidad,
+la menor latencia media por paquete.
+
+En B y C, empezad en **EVA** o **EPA**, respectivamente. Probad el diseño en
+el canal desconocido correspondiente y ajustadlo según indique el guion.
 Los límites se aplican a la configuración final de cada canal. Comprobadlos
 con las semillas de validación en **Medias y dispersión entre semillas**.
 Las fuentes comunes se conservan en `datos/proyecto_final/`.

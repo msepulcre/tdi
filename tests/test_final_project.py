@@ -77,6 +77,18 @@ def test_case_channels_keep_realization_out_of_metadata(scenario,period,length,a
     assert set(channel.public_metadata())=={'visibility','note'}
 
 
+def test_case_a_resamples_fixed_delays_and_scales_noise():
+    reference = LinkConfig(channel='reference_case_a',esn0_db=10.)
+    at_four = FIRChannel(reference)
+    np.testing.assert_allclose(at_four.h,[.96+.05j,.32-.12j,-.19+.17j,.15+.04j])
+    at_one = FIRChannel(replace(reference,symbol_period_ns=1000.))
+    np.testing.assert_allclose(at_one.h,[sum(at_four.h[:2]),sum(at_four.h[2:])])
+    assert at_one.noise_power==pytest.approx(at_four.noise_power/4)
+    hidden = replace(reference,channel='hidden_case_a')
+    assert len(FIRChannel(hidden).h)==6
+    assert len(FIRChannel(replace(hidden,symbol_period_ns=200.)).h)==7
+
+
 def test_complex_ls_and_wiener_conjugations():
     U = np.array([[1+1j,2],[3j,1-1j],[2,1j]])
     g = np.array([.3+.2j,-.4+.1j])

@@ -10,6 +10,8 @@ import numpy as np
 from PIL import Image
 import streamlit as st
 from tdi.final_project.config import LinkConfig
+from tdi.final_project.channel import (CASE_A_CHANNELS,CASE_A_RATES,CASE_A_ESN0_DB,
+                                       CASE_A_ACK_NS,CASE_A_WAIT_NS,effective_esn0_db)
 from tdi.final_project.sources import demo_text,demo_image,text_source,image_source
 from tdi.final_project.simulation import simulate
 from tdi.final_project.reporting import (export_results_zip,save_experiment,load_experiment,list_experiments,
@@ -32,6 +34,7 @@ INTERNAL_DECODER_FIELDS = {'decoder_decision','calibration_symbols'}
 CHANNEL_LABELS = {
     'known_flat': 'Plano',
     'known_multipath': 'Multitrayecto',
+    'reference_case_a': 'Multitrayecto · caso A',
     'profile_epa': 'EPA · perfil publicado',
     'profile_eva': 'EVA · perfil publicado',
     'profile_eva_mobile': 'EVA · Doppler aproximado',
@@ -133,6 +136,8 @@ def set_defaults(config):
     if config.channel in CASE_B_CHANNELS:
         values.update(feedback_symbols=LinkConfig.feedback_symbols,turnaround_symbols=LinkConfig.turnaround_symbols)
     st.session_state['defaults'] = values
+    rate = round(1000/config.symbol_period_ns)
+    st.session_state['case_a_rate'] = rate if config.channel in CASE_A_CHANNELS and rate in CASE_A_RATES else 4
     st.session_state['case_b_period_ns'] = (
         config.symbol_period_ns if config.channel in CASE_B_CHANNELS and config.symbol_period_ns in CASE_B_PERIODS_NS
         else CASE_B_PERIODS_NS[0])
@@ -242,6 +247,7 @@ def lane(title):
 
 with setup, st.container(key='panel_enlace'):
     cfg = dict(defaults)
+    case_a = st.session_state.get('cfg_channel',defaults['channel']) in CASE_A_CHANNELS
     lane('Transmisor →')
     source_col, packet_col, compression_col, code_col, interleave_col, modulation_col, pilot_col = st.columns(
         [1.70, .83, 1.12, 1.27, .86, 1, 1], gap='small')
@@ -250,7 +256,12 @@ with setup, st.container(key='panel_enlace'):
         choices = ['Texto','Quijote de prueba','Imagen de ejemplo','Telemetría de ejemplo','Cargar imagen']
         if 'loaded_source' in st.session_state:
             choices.insert(0,SOURCE_FROM_TRIAL)
-        source_choice = st.selectbox('Fuente', choices, key='src_kind', help=UI_HELP['source'])
+        if case_a:
+            source_choice = 'Quijote de prueba'
+            st.caption('Fuente',help=UI_HELP['source'])
+            st.markdown(source_choice)
+        else:
+            source_choice = st.selectbox('Fuente', choices, key='src_kind', help=UI_HELP['source'])
         text_col,image_col = st.columns([1.25,1], gap='small')
         with text_col:
             text = st.text_area('Texto a transmitir', demo_text().data.decode('utf-8'), height=70,
@@ -308,14 +319,37 @@ with setup, st.container(key='panel_enlace'):
         taps = st.text_input('Taps [I,Q]',json.dumps(defaults['taps']),key='cfg_taps',
                              help=FIELD_HELP['taps'],disabled=not public_taps)
     with off:
-        offset = st.text_input('Offset [I,Q]',json.dumps(defaults['offset']),key='cfg_offset',help=FIELD_HELP['offset'])
+        if case_a:
+            st.caption('Offset [I,Q]',help=FIELD_HELP['offset'])
+            st.markdown('[0, 0]')
+            offset = '[0, 0]'
+        else:
+            offset = st.text_input('Offset [I,Q]',json.dumps(defaults['offset']),key='cfg_offset',help=FIELD_HELP['offset'])
     with noise:
-        cfg['noise_enabled'] = st.checkbox('Añadir ruido',value=defaults['noise_enabled'],
-                                           key='cfg_noise_enabled',help=FIELD_HELP['noise_enabled'])
+        if case_a:
+            cfg['noise_enabled'] = True
+            st.caption('Ruido',help=FIELD_HELP['noise_enabled'])
+            st.markdown('Activado')
+        else:
+            cfg['noise_enabled'] = st.checkbox('Añadir ruido',value=defaults['noise_enabled'],
+                                               key='cfg_noise_enabled',help=FIELD_HELP['noise_enabled'])
     with snr:
-        cfg['esn0_db'] = decimal('Es/N0 (dB)','esn0_db',-20.,80.,.5,disabled=not cfg['noise_enabled'])
+        if case_a:
+            cfg['esn0_db'] = CASE_A_ESN0_DB
+            st.caption('Es/N₀ efectivo',help=FIELD_HELP['esn0_db'])
+            esn0 = st.empty()
+        else:
+            cfg['esn0_db'] = decimal('Es/N0 (dB)','esn0_db',-20.,80.,.5,disabled=not cfg['noise_enabled'])
     with propagation:
-        if case_b:
+        if case_a:
+            rate = st.selectbox('Velocidad de símbolo',CASE_A_RATES,index=CASE_A_RATES.index(4),
+                                format_func=lambda value:f'{value} Msímbolos/s',
+                                key='case_a_rate',help=FIELD_HELP['symbol_period_ns'])
+            cfg['symbol_period_ns'] = 1000/rate
+            effective = effective_esn0_db(LinkConfig(channel=cfg['channel'],esn0_db=cfg['esn0_db'],
+                                                     symbol_period_ns=cfg['symbol_period_ns']))
+            esn0.markdown(f'{effective:.2f} dB')
+        elif case_b:
             cfg['symbol_period_ns'] = st.selectbox('Velocidad de símbolo',CASE_B_PERIODS_NS,
                 format_func=lambda period:f'{1000/period:g} Msímbolos/s · {period:g} ns',
                 key='case_b_period_ns',help=FIELD_HELP['symbol_period_ns'])
@@ -384,21 +418,40 @@ with setup, st.container(key='panel_enlace'):
         mode,retries,feedback,wait = st.columns([1.65,1,1,1],
                                                         vertical_alignment='bottom',gap='small')
         with mode:
-            cfg['delivery_mode'] = select('Modo de entrega','delivery_mode',['visualize','reliable'])
+            if case_a:
+                cfg['delivery_mode'] = 'reliable'
+                st.caption('Modo de entrega',help=FIELD_HELP['delivery_mode'])
+                st.markdown('CRC y retransmisiones')
+            else:
+                cfg['delivery_mode'] = select('Modo de entrega','delivery_mode',['visualize','reliable'])
         arq = cfg['delivery_mode']=='reliable'
         if case_b:
             cfg['feedback_symbols'] = round(CASE_B_FEEDBACK_MS * 1e6 / cfg['symbol_period_ns'])
             cfg['turnaround_symbols'] = round(CASE_B_WAIT_MS * 1e6 / cfg['symbol_period_ns'])
+        if case_a:
+            cfg['max_retransmissions'] = 3
+            cfg['feedback_symbols'] = round(CASE_A_ACK_NS / cfg['symbol_period_ns'])
+            cfg['turnaround_symbols'] = round(CASE_A_WAIT_NS / cfg['symbol_period_ns'])
         with retries:
-            cfg['max_retransmissions'] = integer('Reenvíos máx.','max_retransmissions',0,10,disabled=not arq)
+            if case_a:
+                st.caption('Reenvíos máx.',help=FIELD_HELP['max_retransmissions'])
+                st.markdown('3')
+            else:
+                cfg['max_retransmissions'] = integer('Reenvíos máx.','max_retransmissions',0,10,disabled=not arq)
         with feedback:
-            if case_b:
+            if case_a:
+                st.caption('ACK/NACK',help=FIELD_HELP['feedback_symbols'])
+                st.markdown(f'{CASE_A_ACK_NS/1e6:g} ms')
+            elif case_b:
                 st.caption('ACK/NACK',help=FIELD_HELP['feedback_symbols'])
                 st.markdown(f'{CASE_B_FEEDBACK_MS:g} ms' if arq else '—')
             else:
                 cfg['feedback_symbols'] = integer('ACK/NACK (símbolos)','feedback_symbols',1,4096,disabled=not arq)
         with wait:
-            if case_b:
+            if case_a:
+                st.caption('Espera',help=FIELD_HELP['turnaround_symbols'])
+                st.markdown(f'{CASE_A_WAIT_NS/1e6:g} ms')
+            elif case_b:
                 st.caption('Espera',help=FIELD_HELP['turnaround_symbols'])
                 st.markdown(f'{CASE_B_WAIT_MS:g} ms' if arq else '—')
             else:
@@ -629,7 +682,7 @@ def show_results(folder,controls):
                 settings.pop('equalizer')
         st.json(settings)
 
-    channel_level = f'Es/N₀ = {cfg.esn0_db:g} dB' if cfg.noise_enabled else 'ruido desactivado'
+    channel_level = f'Es/N₀ = {effective_esn0_db(cfg):.2f} dB' if cfg.noise_enabled else 'ruido desactivado'
     scope = f'{len(paths)} semillas' if seed is None else f'Semilla {seed}'
     st.caption(f'{scope} · {source.name} · {len(source.data)} bytes · {cfg.modulation} · '
                f'{cfg.coding} · {CHANNEL_LABELS[cfg.channel]} · {1000/cfg.symbol_period_ns:g} Msímbolos/s · {channel_level}')

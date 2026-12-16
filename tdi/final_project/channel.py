@@ -6,10 +6,21 @@ import numpy as np
 from .profiles import make_profile,SOURCE_URL
 
 
-HIDDEN_FIXED_CASES = {
-    'hidden_case_a': (.16+.12j, -.14+.10j, .09-.17j, .91+.12j, .27-.20j, -.15-.07j),
-    'hidden_case_c': (.22-.18j, .72+.20j, -.33+.30j, .12-.22j, .14+.06j),
-}
+CASE_A_CHANNELS = ('reference_case_a','hidden_case_a')
+CASE_A_RATES = (1,2,3,4,5)
+CASE_A_REFERENCE_PERIOD_NS = 250.
+CASE_A_ESN0_DB = 10.
+CASE_A_ACK_NS = 4000
+CASE_A_WAIT_NS = 8000
+CASE_A_REFERENCE_TAPS = (.96+.05j, .32-.12j, -.19+.17j, .15+.04j)
+CASE_A_HIDDEN_TAPS = (.16+.12j, -.14+.10j, .09-.17j, .91+.12j, .27-.20j, -.15-.07j)
+CASE_C_HIDDEN_TAPS = (.22-.18j, .72+.20j, -.33+.30j, .12-.22j, .14+.06j)
+
+
+def effective_esn0_db(config):
+    if config.channel in CASE_A_CHANNELS:
+        return config.esn0_db + 10*np.log10(config.symbol_period_ns/CASE_A_REFERENCE_PERIOD_NS)
+    return config.esn0_db
 
 
 class FIRChannel:
@@ -25,8 +36,16 @@ class FIRChannel:
             self.h,self.path_indices,self.amplitudes,self.paths = make_profile(self.profile,self.period_ns,rng)
             doppler = 300. if config.channel=='hidden_case_b' else config.doppler_hz
             self.frequencies = doppler*rng.uniform(-1,1,len(self.amplitudes))
-        elif config.channel in HIDDEN_FIXED_CASES:
-            self.h = np.array(HIDDEN_FIXED_CASES[config.channel])
+        elif config.channel in CASE_A_CHANNELS:
+            gains = np.array(CASE_A_REFERENCE_TAPS if config.channel=='reference_case_a' else CASE_A_HIDDEN_TAPS)
+            if config.channel=='hidden_case_a':
+                gains *= np.exp(1j*rng.uniform(-.25,.25,len(gains)))
+            self.path_delays_ns = CASE_A_REFERENCE_PERIOD_NS*np.arange(len(gains))
+            indices = np.floor(self.path_delays_ns/self.period_ns+.5).astype(int)
+            self.h = np.zeros(indices[-1]+1,complex)
+            np.add.at(self.h,indices,gains)
+        elif config.channel=='hidden_case_c':
+            self.h = np.array(CASE_C_HIDDEN_TAPS)
             self.h *= np.exp(1j*rng.uniform(-.25,.25,len(self.h)))
         elif config.channel.startswith('hidden'):
             self.h = np.array([.85+.22j,.42-.28j,-.17+.12j])
@@ -38,7 +57,7 @@ class FIRChannel:
         self.previous = np.zeros(len(self.h)-1,complex)
         self.clock = 0
         self.rng = np.random.default_rng(np.random.SeedSequence([config.seed,932]))
-        self.noise_power = 10**(-config.esn0_db/10) if config.noise_enabled else 0.
+        self.noise_power = 10**(-effective_esn0_db(config)/10) if config.noise_enabled else 0.
 
     def public_metadata(self):
         if self.config.channel.startswith('hidden'):
@@ -47,6 +66,9 @@ class FIRChannel:
             return {'visibility':'profile','profile':self.profile,'source':SOURCE_URL,
                     'symbol_period_ns':self.config.symbol_period_ns,'paths':self.paths,
                     'approximation':'Retardos redondeados; fases aleatorias fijas o Doppler por trayecto, sin espectro clásico completo.'}
+        if self.config.channel=='reference_case_a':
+            return {'visibility':'known','configured_taps':[[tap.real,tap.imag] for tap in CASE_A_REFERENCE_TAPS],
+                    'path_delays_ns':self.path_delays_ns.tolist(),'symbol_period_ns':self.period_ns}
         return {'visibility':'known','configured_taps':self.config.taps}
 
     def advance(self, symbol_periods):

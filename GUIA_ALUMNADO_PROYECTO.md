@@ -65,11 +65,12 @@ El resumen conjunto calcula los cocientes a partir de los totales.
 ## Casos de estudio
 
 - **A. Distribución de textos por un enlace de radio.** Seleccionad
-  **Quijote de prueba**, extracto continuo de 5056 bytes. **Multitrayecto** con los cuatro coeficientes del guion
-  y **Desconocido · caso A**,
-  ambos a 10 dB.
-  Velocidad fija de 4 Msímbolos/s. PER media ≤0.10, tasa útil media ≥2,20 Mbit/s
-  y latencia media por paquete ≤1,50 ms en cada condición.
+  **Multitrayecto · caso A** o **Desconocido · caso A** cargan el extracto del
+  Quijote de 5056 bytes. Diseñad por separado para cada canal y elegid entre
+  1 y 5 Msímbolos/s. La referencia de ruido es 10 dB a 4 Msímbolos/s.
+  PER media ≤0.10, tasa útil media ≥2,20 Mbit/s y latencia media ≤1,50 ms.
+  Entre las opciones probadas que cumplan, elegid la menor velocidad y, a
+  igualdad de velocidad, la menor latencia por paquete.
 - **B. Transmisión de imágenes desde una unidad móvil.** Seleccionad
   **Imagen de ejemplo**, carta RGB de 64×64.
   **EVA · perfil publicado** y **Desconocido · caso B**, ambos a 20 dB.
@@ -91,7 +92,7 @@ anteriores usadas para cancelar ecos con **Taps DFE**. Podéis incluirlo como
 alternativa a un ecualizador lineal en una de las comparaciones del receptor.
 
 Los tres casos utilizan CRC/ARQ con hasta tres retransmisiones permitidas.
-En A se introducen 16 períodos de ACK/NACK y 32 de espera por intento.
+En A se fijan 0,004 ms de ACK/NACK y 0,008 ms de espera por intento.
 En B el panel fija esos tiempos en 0,008 y 0,016 ms a cualquier velocidad.
 
 Las fuentes, modelos y valores impuestos por cada caso se mantienen durante la
@@ -99,13 +100,11 @@ comparación. Las fuentes comunes están en `datos/proyecto_final/`.
 
 ## Evaluación experimental
 
-En cada caso encontrad una configuración completa para el primer canal. Para
-justificarla, seguid las comparaciones del guion. Cambiad un parámetro por
-comparación y mantened los demás. Cuando estudiéis el transmisor, conservad
-el estimador y el ecualizador. Los límites se aplican al diseño final. Las
-pruebas que incumplan un límite también sirven para decidir qué cambiar.
+En A elegid todos los ajustes libres en cada canal, incluida la compresión
+y el tamaño de paquete. Justificad la velocidad y la latencia obtenidas con
+las pruebas que hagáis. Para B y C, seguid las comparaciones de sus apartados.
 
-Probad sólo el diseño seleccionado en el segundo canal. Si cumple, podéis
+En B y C, probad el diseño seleccionado en el segundo canal. Si cumple, podéis
 conservar una configuración común. Si hace falta, ajustad la recepción a
 partir de las medidas, manteniendo el transmisor y respetando las
 condiciones del caso. Usad las semillas 101–103 para elegir y 901–905 para
