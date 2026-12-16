@@ -215,7 +215,7 @@ def save_experiment(result, base, label='ensayo', *, series=None):
          'status':'complete','scatter_note':'Hasta 10000 muestras iniciales; resto de métricas usa todos los datos.',
          'delivery_mode':result.metrics.get('delivery_mode','visualize'),
          'feedback_model':'ideal_error_free' if result.metrics.get('delivery_mode')=='reliable' else 'none',
-         'assumptions':['Sincronización y límites de trama conocidos','Canales ocultos por convenio',
+         'assumptions':['Sincronización y límites de trama conocidos','Escenarios Desconocido caracterizados mediante pilotos',
           'Es medio por símbolo de constelación = 1; ruido complejo E|w|²=N0',
           'Pilotos y guardas cuentan como usos; cabeceras/modelos/CRC cuentan en bits de trama',
           'En ARQ, retorno ideal; ACK/NACK y espera cuentan como periodos de símbolo',

@@ -84,6 +84,10 @@ def test_gui_fields_have_help_and_manual_available(tmp_path,monkeypatch):
     root = Path(__file__).resolve().parents[1]
     at = AppTest.from_file(str(root/'app_proyecto_final.py'),default_timeout=45).run()
     assert not at.exception
+    scenarios = at.selectbox(key='cfg_channel').options
+    assert scenarios[:2]==['Plano','Multitrayecto']
+    assert scenarios[5:]==[f'Desconocido · caso {case}' for case in 'ABC'] + [
+        f'Desconocido · prueba {index}' for index in range(1,5)]
     for collection in (at.selectbox,at.number_input,at.slider,at.checkbox,at.text_input,at.text_area,at.multiselect):
         for field in collection:
             assert field.proto.help,field.label

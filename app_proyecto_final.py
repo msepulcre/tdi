@@ -29,6 +29,20 @@ HISTORY = 'Simulaciones realizadas'
 GUIDE = 'Guía'
 PANEL_EQUALIZERS = ('direct','ls','zf','estimated_mmse','lms','wiener_oracle')
 INTERNAL_DECODER_FIELDS = {'decoder_decision','calibration_symbols'}
+CHANNEL_LABELS = {
+    'known_flat': 'Plano',
+    'known_multipath': 'Multitrayecto',
+    'profile_epa': 'EPA · perfil publicado',
+    'profile_eva': 'EVA · perfil publicado',
+    'profile_eva_mobile': 'EVA · Doppler aproximado',
+    'hidden_case_a': 'Desconocido · caso A',
+    'hidden_case_b': 'Desconocido · caso B',
+    'hidden_case_c': 'Desconocido · caso C',
+    'hidden_fixed': 'Desconocido · prueba 1',
+    'hidden_slow': 'Desconocido · prueba 2',
+    'hidden_switch': 'Desconocido · prueba 3',
+    'hidden_profile': 'Desconocido · prueba 4',
+}
 PANEL_PROFILE_SETTINGS = {
     'profile_epa': {'symbol_period_ns': 250., 'doppler_hz': 0.},
     'profile_eva': {'symbol_period_ns': 500., 'doppler_hz': 0.},
@@ -179,18 +193,15 @@ def select(label,field,options,disabled=False):
     names = {'none':'Desactivado','huffman':'Huffman','arithmetic':'Aritmética','lz77':'LZ77',
              'hamming':'Hamming','secded':'SECDED (ensayo antiguo)','convolutional':'Convolucional',
              'reed_solomon':'Reed–Solomon','kalman':'Kalman','zf':'ZF estimado',
-             'known_flat':'Conocido · sin memoria','known_multipath':'Conocido · multitrayecto',
-             'hidden_fixed':'Oculto · fijo','hidden_slow':'Oculto · cambio lento',
-             'hidden_switch':'Oculto · cambio brusco','hidden_profile':'Oculto · perfil extendido',
-             'hidden_case_a':'Oculto · caso A','hidden_case_b':'Oculto · caso B','hidden_case_c':'Oculto · caso C',
-             'profile_epa':'EPA · perfil publicado','profile_eva':'EVA · perfil publicado',
-             'profile_eva_mobile':'EVA · Doppler aproximado','direct':'Compensación sin cancelar ecos',
+             'direct':'Compensación sin cancelar ecos',
              'ls':'LS con pilotos','lms':'LMS',
              'ridge':'MAP con previa gaussiana','estimated_mmse':'MMSE · canal estimado',
              'wiener_oracle':'Wiener · referencia ideal','visualize':'Visualizar errores',
              'reliable':'CRC y retransmisiones'}
     if field=='channel_estimator':
         names['ls'] = 'Mínimos cuadrados (LS)'
+    elif field=='channel':
+        names = CHANNEL_LABELS
     return st.selectbox(label,options,index=options.index(defaults[field]) if defaults[field] in options else 0,
                         format_func=lambda value:names.get(value,value),key='cfg_'+field,help=FIELD_HELP[field],disabled=disabled)
 
@@ -280,9 +291,7 @@ with setup, st.container(key='panel_enlace'):
     lane('Canal de comunicaciones')
     scenario,coeff,off,noise,snr,propagation = st.columns([1.62,1.42,1.05,.75,1,1.6], gap='small')
     with scenario:
-        cfg['channel'] = select('Escenario','channel',['known_flat','known_multipath','profile_epa',
-            'profile_eva','profile_eva_mobile','hidden_case_a','hidden_case_b','hidden_case_c',
-            'hidden_fixed','hidden_slow','hidden_switch','hidden_profile'])
+        cfg['channel'] = select('Escenario','channel',list(CHANNEL_LABELS))
     public_taps = cfg['channel'].startswith('known_')
     cfg.update(PANEL_PROFILE_SETTINGS.get(cfg['channel'], {}))
     with coeff:
@@ -300,7 +309,7 @@ with setup, st.container(key='panel_enlace'):
             st.caption('Período y Doppler máximo',
                        help=FIELD_HELP['symbol_period_ns']+' '+FIELD_HELP['doppler_hz'])
             st.markdown(f"{cfg['symbol_period_ns']:g} ns · {cfg['doppler_hz']:g} Hz")
-        elif cfg['channel'] in ('hidden_case_b','hidden_profile'):
+        elif cfg['channel'].startswith('hidden'):
             st.caption('Propagación')
             st.markdown('Fijada por el escenario')
 
@@ -570,7 +579,11 @@ def show_results(folder,controls):
                                       key=f'seed_{folder.name}',help=UI_HELP['result_seed'])
         seed = scope_choice if isinstance(scope_choice,int) else None
     with config.popover('Ver configuración'):
-        settings = {key:value for key,value in cfg.to_dict().items() if key not in INTERNAL_DECODER_FIELDS}
+        excluded_fields = INTERNAL_DECODER_FIELDS
+        if cfg.channel.startswith('hidden'):
+            excluded_fields = excluded_fields | {'taps','symbol_period_ns','doppler_hz'}
+        settings = {key:value for key,value in cfg.to_dict().items() if key not in excluded_fields}
+        settings['channel'] = CHANNEL_LABELS[cfg.channel]
         if cfg.equalizer not in PANEL_EQUALIZERS or cfg.decoder_decision!='hard':
             st.caption('Esta simulación histórica utilizó ajustes de recepción de una versión anterior. '
                        'Los ajustes originales están en el JSON exportado.')
@@ -581,7 +594,7 @@ def show_results(folder,controls):
     channel_level = f'Es/N₀ = {cfg.esn0_db:g} dB' if cfg.noise_enabled else 'ruido desactivado'
     scope = f'{len(paths)} semillas' if seed is None else f'Semilla {seed}'
     st.caption(f'{scope} · {source.name} · {len(source.data)} bytes · {cfg.modulation} · '
-               f'{cfg.coding} · {cfg.channel} · {channel_level}')
+               f'{cfg.coding} · {CHANNEL_LABELS[cfg.channel]} · {channel_level}')
     with st.container(key='resultados_contenido'):
         if seed is None:
             runs = {value:run_metrics(path) for value,path in paths.items()}

@@ -131,14 +131,14 @@ La entrada es el vector de símbolos transmitidos, incluidos pilotos y guardas. 
 
 | Parámetro | Opciones y significado |
 |---|---|
-| Modelo | Conocido plano o multitrayecto; oculto fijo, lento, con salto o extendido; EPA, EVA o EVA móvil. |
-| Coeficientes propios | Entre 1 y 16 coeficientes complejos como pares [I,Q]. El plano usa el primero. Perfiles y ocultos ignoran esta lista. |
+| Escenario | Plano, Multitrayecto, perfiles EPA y EVA, EVA con Doppler aproximado y opciones Desconocido. |
+| Coeficientes propios | Entre 1 y 16 coeficientes complejos como pares [I,Q] en Multitrayecto. Plano usa el primero. |
 | Desplazamiento | Valor complejo aditivo [I,Q]. Se estima a partir de pilotos; no representa un error de frecuencia de portadora. |
 | Ruido y E_s/N_0 | Ruido activable; relación entre -20 y 80 dB en el panel, definida antes del canal, no una SNR medida tras él. |
 | Período de símbolo | Fijado por el escenario. El panel aplica 500 ns a EVA (referencia de B) y 250 ns a EPA (referencia de C). El período define la rejilla de retardos. |
-| Doppler máximo | Fijado por el escenario. EPA y EVA publicados tienen fases fijas (0 Hz), la variante EVA móvil usa 70 Hz y el caso B oculto tiene una variación preconfigurada. |
+| Doppler máximo | Fijado por el escenario. EPA y EVA publicados tienen fases fijas (0 Hz), la variante EVA móvil usa 70 Hz y **Desconocido · caso B** tiene una variación preconfigurada. |
 
-En el escenario oculto del caso B, estudiad la variación del canal cambiando
+En **Desconocido · caso B**, estudiad la variación del canal cambiando
 el número de pilotos, el intervalo de entrenamiento o el seguimiento LMS.
 
 ### Separación de entrenamiento y datos (R1)
@@ -165,7 +165,7 @@ La tabla siguiente resume las elecciones. LMS conserva los pesos entre entrenami
 
 | Parámetro | Opciones y significado |
 |---|---|
-| Método | Directo sin cancelación de ecos, LS, ZF estimado, MMSE estimado, LMS. Wiener ideal sólo es una referencia para canales públicos fijos y no puede resolver ocultos. |
+| Método | Directo sin cancelación de ecos, LS, ZF estimado, MMSE estimado y LMS. Wiener ideal usa los coeficientes verdaderos como referencia en Plano, Multitrayecto y EPA/EVA fijos. |
 | Longitud | Entre 1 y 64 coeficientes M. |
 | Retardo | Entero D con 0≤ D<M; afecta a la alineación y a las guardas. |
 | Paso | Entre 0.00001 y 1.99 en la interfaz. Actúa en LMS; no garantiza estabilidad por estar admitido en el panel. |
@@ -271,6 +271,12 @@ como **Bits útiles por símbolo**, junto con el numerador (**Bits útiles**) y 
 denominador (**Símbolos totales**). Se cuentan todos los períodos consumidos,
 incluidas las esperas.
 
+El período de símbolo Tₛ fija la tasa de símbolos (1/Tₛ). Para un escenario
+con Tₛ especificado, multiplica los períodos por Tₛ para obtener segundos y
+divide G por Tₛ para obtener bits/s. Por ejemplo, 1000 períodos son 0,5 ms
+en EVA (500 ns) y 0,25 ms en EPA (250 ns). Los objetivos del proyecto se
+expresan en períodos y en bits útiles por período para el Tₛ fijado.
+
 Si un paquete de 100 bytes se recibe tras tres intentos, aporta 800 bits útiles
 una sola vez, mientras que su duración incluye los tres intentos, sus respuestas
 y esperas. Un paquete incorrecto o perdido no aporta bits al numerador de esta
@@ -369,14 +375,12 @@ de la decodificación de canal. Una fila lo desactiva.
 Los escenarios actuales son **modelos didácticos equivalentes**, no una
 implementación de un estándar vehicular o satelital ni un sistema de RF completo.
 
-- Conocido sin memoria: usa el primer tap configurado.
-- Conocido multitrayecto: usa todos los taps configurados.
-- Oculto fijo: realización de tres taps reproducible con la semilla.
-- Oculto lento: fases que varían con el reloj de símbolos.
-- Oculto con salto: modificación de los taps a partir del uso 4096.
+- **Plano** usa el primer tap introducido por el usuario.
+- **Multitrayecto** usa todos los taps introducidos por el usuario.
 - EPA/EVA: perfiles publicados, fases aleatorias fijas y retardos redondeados.
 - EVA móvil: añade Doppler por trayecto sobre el reloj físico de símbolos.
-- Oculto extendido: realización de un perfil con parámetros internos ocultos.
+- **Desconocido** identifica un escenario cuyo modelo y coeficientes son
+  desconocidos para quien maneja el simulador. Se caracterizan mediante pruebas.
 
 EPA y EVA usan las tablas B.2-1 y B.2-2 del anexo B de
 [3GPP TS 36.104](https://www.etsi.org/deliver/etsi_TS/136100_136199/136104/10.14.00_60/ts_136104v101400p.pdf).
@@ -385,7 +389,8 @@ múltiplo más cercano del período de símbolo del escenario. Varios trayectos 
 contribuir al mismo tap y se suman como amplitudes complejas. Las potencias medias
 se normalizan antes de generar las fases, sin renormalizar cada realización.
 `canal.json` conserva el PDP, la rejilla y el error de cuantificación para los
-escenarios públicos; no revela las realizaciones ocultas.
+perfiles publicados. En los escenarios **Desconocido**, indicará que el canal
+se debe caracterizar mediante pilotos.
 
 La variante móvil usa fases de trayectoria con frecuencias dentro del Doppler
 máximo. No reproduce el espectro clásico completo de la especificación, ni
@@ -397,8 +402,11 @@ El reloj cuenta también pilotos y guardas. El estado del canal persiste entre
 llamadas; las guardas separan los bloques para las memorias contempladas.
 En ARQ también cuentan el retorno y la espera; el escenario variable sigue
 evolucionando durante esos intervalos.
-Los ocultos son **ocultos por convenio**, puesto que el código completo se entrega.
-No se muestran los taps verdaderos en el panel o en los resultados del receptor.
+En los escenarios **Desconocido**, usad los coeficientes estimados que aparecen
+en **Resultados** o en `entrenamiento.csv` para investigar los retardos y la
+variación del canal. En todos los diseños candidatos, el receptor se entrena
+con pilotos aunque el usuario haya introducido los coeficientes o disponga del
+perfil de retardos y potencias.
 
 Antes de cada fragmento de datos se envía un bloque de pilotos. El intervalo de
 entrenamiento limita los símbolos de datos entre esos bloques. Se estima un FIR
@@ -410,12 +418,12 @@ Receptores:
 - Compensación sin cancelar ecos: referencia que corrige ganancia y desplazamiento.
 - LS: ajusta un ecualizador FIR con los pilotos de cada entrenamiento (tema 6, apartado 6.4).
 - MMSE de canal estimado: diseña el FIR con los taps estimados y una potencia
-  residual de modelado/ruido obtenida de pilotos. Puede usarse en los ocultos.
+  residual de modelado/ruido obtenida de pilotos.
 - ZF estimado: obtiene un FIR que aproxima la inversión del canal estimado.
 - LMS: adapta con pilotos y conserva los pesos entre entrenamientos. Puede
   mantener los pesos durante los datos o actualizarlos con decisiones duras.
-- Wiener ideal: referencia que conoce el canal, disponible sólo en canales
-  conocidos, con el modelo de símbolos blancos de media cero.
+- Wiener ideal: referencia con los coeficientes verdaderos y el modelo de
+  símbolos blancos de media cero, disponible en Plano, Multitrayecto y EPA/EVA fijos.
 
 El estimador MAP supone ruido gaussiano blanco y una previa gaussiana de media
 cero con varianza común para los taps independientes. Maximizar la posterior
@@ -441,7 +449,7 @@ Cada guardado crea una carpeta nueva bajo `resultados/proyecto_final/`:
 | Archivo | Contenido |
 |---|---|
 | `configuracion.json` | Todos los parámetros de la ejecución |
-| `canal.json` | Perfil público, referencia y discretización; aviso de ocultación en los ocultos |
+| `canal.json` | Perfil publicado y discretización, o indicación de que el escenario se caracteriza mediante pilotos |
 | `fuente.json`, `fuente.bin` | Metadatos, dimensiones, SHA256 y fuente exacta |
 | `metricas.json`, `metricas.csv` | Métricas globales y sus denominadores |
 | `paquetes.csv` | Resultado final, intentos, coste total y latencia por paquete |
@@ -572,9 +580,9 @@ Las especificaciones se indican en el guion y se resumen en
 `GUIA_ALUMNADO_PROYECTO.md`. Se emplean modelos equivalentes de banda base.
 
 Cada caso tiene un canal multitrayecto de referencia y un escenario de
-transferencia en el panel: **Oculto · caso A**, **Oculto · caso B** u
-**Oculto · caso C**. A usa un FIR publicado; B, EVA; C, EPA. Se estudian cinco
-series de referencia y tres en el canal oculto, incluido el traslado sin cambiar
+transferencia en el panel: **Desconocido · caso A**, **Desconocido · caso B** o
+**Desconocido · caso C**. A usa Multitrayecto; B, EVA; C, EPA. Se estudian cinco
+series de referencia y tres en el canal desconocido, incluido el traslado sin cambiar
 el diseño. Se utilizan semillas reservadas para validar en los dos canales. Para comprobar los
 límites, consultad las medias por semilla en **Medias y dispersión entre semillas**.
 Las fuentes comunes se conservan en `datos/proyecto_final/`.

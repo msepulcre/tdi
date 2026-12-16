@@ -139,7 +139,7 @@ perforado en la práctica y comprobaciones de referencia.
 - Estimación LS, MAP con previa gaussiana y Kalman. Ecualización ZF y MMSE con canal estimado
   y seguimiento LMS dirigido por decisiones. El ajuste LS con pilotos se desarrolla en el apartado 6.4.
 - Perfiles EPA/EVA publicados y adaptados a una rejilla de símbolos; variante móvil
-  con Doppler por trayecto y escenario oculto extendido.
+  con Doppler por trayecto y escenarios que el usuario caracteriza mediante pilotos.
 - Evaluación de objetivos con varias semillas, guardando cada ensayo completo.
 - Panel apaisado con transmisor, canal, receptor, entrega y simulación en la misma pestaña.
 

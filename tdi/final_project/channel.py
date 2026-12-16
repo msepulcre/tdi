@@ -1,7 +1,6 @@
 """Canales equivalentes de banda base. Estado y reloj persisten entre llamadas.
 
-Los escenarios ocultos son ocultos por convenio docente; este archivo local
-no constituye protección frente a la inspección de su implementación.
+En los escenarios Desconocido, el usuario caracteriza el canal mediante medidas.
 """
 import numpy as np
 from .profiles import make_profile,SOURCE_URL
@@ -43,7 +42,7 @@ class FIRChannel:
 
     def public_metadata(self):
         if self.config.channel.startswith('hidden'):
-            return {'visibility':'hidden','note':'Modelo oculto por convenio; caracterizar con pilotos.'}
+            return {'visibility':'hidden','note':'Canal desconocido para el usuario. Caracterizar con pilotos.'}
         if self.profile:
             return {'visibility':'profile','profile':self.profile,'source':SOURCE_URL,
                     'symbol_period_ns':self.config.symbol_period_ns,'paths':self.paths,

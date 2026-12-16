@@ -102,7 +102,7 @@ class LinkConfig:
         if len(self.offset)!=2 or not all(math.isfinite(v) for v in self.offset):
             raise ValueError('offset debe ser un par [I,Q] finito')
         if self.equalizer == 'wiener_oracle' and (self.channel.startswith('hidden') or self.channel=='profile_eva_mobile'):
-            raise ValueError('La referencia Wiener sólo está disponible para canales conocidos fijos')
+            raise ValueError('Wiener ideal sólo está disponible en Plano, Multitrayecto y los perfiles EPA/EVA fijos')
         return self
 
     def to_dict(self):

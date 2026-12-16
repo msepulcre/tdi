@@ -63,20 +63,21 @@ El resumen conjunto calcula los cocientes a partir de los totales.
 ## Casos de estudio
 
 - **A. Transmisión de mensajes mediante un enlace satelital.** Seleccionad
-  **Quijote de prueba**. FIR de cuatro coeficientes del guion y **Oculto · caso A**,
+  **Quijote de prueba**. **Multitrayecto** con los cuatro coeficientes del guion
+  y **Desconocido · caso A**,
   ambos a 10 dB.
   PER media ≤0.10, tasa útil media ≥0.55 bits originales/período y latencia
   media por paquete ≤6000 períodos en cada condición.
 - **B. Transmisión de imágenes desde una unidad móvil.** Seleccionad
   **Imagen de ejemplo**, carta RGB de 64×64.
-  **EVA · perfil publicado** (500 ns preconfigurados) y **Oculto · caso B**,
-  ambos a 20 dB. Ajustad el entrenamiento para seguir la variación del canal oculto.
+  **EVA · perfil publicado** (500 ns preconfigurados) y **Desconocido · caso B**,
+  ambos a 20 dB. Ajustad el entrenamiento para seguir la variación del segundo canal.
   PER media ≤0.02,
   tasa útil media ≥0.45 y latencia media ≤3000.
 - **C. Transmisión de telemetría con retorno retardado:** tabla de 96 registros,
   1668 bytes, seleccionable como **Telemetría de ejemplo**.
   **EPA · perfil publicado** (250 ns preconfigurados) y
-  **Oculto · caso C**, ambos a 15 dB. Confirmación de 16 períodos y espera de
+  **Desconocido · caso C**, ambos a 15 dB. Confirmación de 16 períodos y espera de
   2048 para validar; comparación con 32 en EPA.
   En cada condición: PER media ≤0.05, tasa útil media ≥0.45 y latencia media ≤6500.
 
@@ -90,7 +91,7 @@ comparación. Las fuentes comunes están en `datos/proyecto_final/`.
 
 Por caso se ejecutan ocho series de exploración. En el canal de referencia
 se hacen cuatro combinaciones de dos parámetros y una comparación controlada
-adicional. En el oculto se prueba primero el diseño sin alterar sus ajustes y
+adicional. En el canal desconocido se prueba primero el diseño sin alterar sus ajustes y
 luego se comparan dos ajustes basados en las medidas de recepción.
 
 Se usan 101–103 para el estudio de configuraciones y 901–905 para validar la
