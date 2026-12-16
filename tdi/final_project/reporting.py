@@ -160,7 +160,7 @@ def save_experiment(result, base, label='ensayo', *, series=None):
     name = f'{now:%Y%m%d_%H%M%S}_{safe_label}_{uuid4().hex[:6]}'
     staging = Path(tempfile.mkdtemp(prefix='.pendiente_',dir=base))
     # Si hay una interrupción queda la carpeta .pendiente_, identificable como incompleta.
-    write_json(staging/'configuracion.json',{'schema':3,'config':result.config.to_dict()})
+    write_json(staging/'configuracion.json',{'schema':4,'config':result.config.to_dict()})
     write_json(staging/'canal.json',getattr(result,'channel_metadata',{}))
     write_json(staging/'fuente.json',result.source.metadata())
     (staging/'fuente.bin').write_bytes(result.source.data)
@@ -210,7 +210,7 @@ def save_experiment(result, base, label='ensayo', *, series=None):
         write_csv(staging/'ensayos.csv',summary_rows)
         write_json(staging/'evaluacion.json',report)
         save_series_plots(staging,run_stats,aggregate_metrics(list(run_stats.values()))['ber_after_fec'])
-    write_json(staging/'experimento.json',{'schema':3,'label':label,'saved_at':now.isoformat(),
+    write_json(staging/'experimento.json',{'schema':4,'label':label,'saved_at':now.isoformat(),
          'runs':1 if series is None else len(series[2]),
          'status':'complete','scatter_note':'Hasta 10000 muestras iniciales; resto de métricas usa todos los datos.',
          'delivery_mode':result.metrics.get('delivery_mode','visualize'),
@@ -229,14 +229,13 @@ def save_experiment(result, base, label='ensayo', *, series=None):
 def load_experiment(folder):
     folder = Path(folder)
     envelope = json.loads((folder/'configuracion.json').read_text(encoding='utf-8'))
-    if envelope.get('schema') not in (1,2,3):
-        raise ValueError('Versión de experimento no admitida')
+    config = LinkConfig.from_saved_dict(envelope)
     meta = json.loads((folder/'fuente.json').read_text(encoding='utf-8'))
     data = (folder/'fuente.bin').read_bytes()
     if hashlib.sha256(data).hexdigest()!=meta['sha256']:
         raise ValueError('La fuente guardada no coincide con su huella')
     source = Source(data,meta['kind'],tuple(meta['shape']),meta['name'])
-    return source,LinkConfig.from_dict(envelope['config'])
+    return source,config
 
 
 def export_results_zip(folders):

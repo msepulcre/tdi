@@ -18,7 +18,7 @@ class FIRChannel:
         rng = np.random.default_rng(np.random.SeedSequence([config.seed,931]))
         self.profile = None
         self.paths = None
-        self.period_ns = 500. if config.channel=='hidden_case_b' else config.symbol_period_ns
+        self.period_ns = config.symbol_period_ns
         self.mobile_profile = config.channel in ('profile_eva_mobile','hidden_case_b')
         if config.channel.startswith('profile_') or config.channel in ('hidden_profile','hidden_case_b'):
             self.profile = 'EPA' if config.channel=='profile_epa' else 'EVA'

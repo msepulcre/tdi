@@ -128,3 +128,14 @@ class LinkConfig:
         if 'taps' in clean:
             clean['taps'] = tuple(tuple(p) for p in clean['taps'])
         return cls(**clean).validate()
+
+    @classmethod
+    def from_saved_dict(cls, envelope):
+        schema = envelope.get('schema')
+        if schema not in (1,2,3,4):
+            raise ValueError('Versión de experimento no admitida')
+        settings = dict(envelope['config'])
+        if schema < 4 and settings.get('channel')=='hidden_case_b':
+            # El canal móvil de B usaba 500 ns, con independencia del valor guardado.
+            settings['symbol_period_ns'] = 500.
+        return cls.from_dict(settings)

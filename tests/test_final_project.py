@@ -59,17 +59,19 @@ def test_channel_clock_and_memory_independent_of_call_partition(scenario):
     assert channel.clock==5000
 
 
-@pytest.mark.parametrize(('scenario','length','varies'),[
-    ('hidden_case_a',6,False),('hidden_case_b',6,True),('hidden_case_c',5,False),
+@pytest.mark.parametrize(('scenario','period','length','active','varies'),[
+    ('hidden_case_a',250.,6,6,False),('hidden_case_c',250.,5,5,False),
+    ('hidden_case_b',1000.,4,4,True),('hidden_case_b',500.,6,5,True),
+    ('hidden_case_b',250.,11,6,True),
 ])
-def test_case_channels_keep_realization_out_of_metadata(scenario,length,varies):
-    cfg = LinkConfig(channel=scenario,seed=101,noise_enabled=False)
+def test_case_channels_keep_realization_out_of_metadata(scenario,period,length,active,varies):
+    cfg = LinkConfig(channel=scenario,symbol_period_ns=period,seed=101,noise_enabled=False)
     channel = FIRChannel(cfg)
     impulse = np.r_[1.,np.zeros(31)]
     first = channel.transmit(impulse)
     channel.advance(5000)
     second = channel.transmit(impulse)
-    assert np.count_nonzero(first)==(5 if varies else length)
+    assert np.count_nonzero(first)==active
     assert len(channel.h)==length
     assert bool(not np.allclose(first,second))==varies
     assert set(channel.public_metadata())=={'visibility','note'}

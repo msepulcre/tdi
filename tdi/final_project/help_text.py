@@ -19,7 +19,7 @@ FIELD_HELP = {
     'taps': 'Coeficientes complejos que usa el simulador para generar el canal en Plano y Multitrayecto. Se escriben como pares [I,Q]: [[1,0],[0.35,0.15]] representa 1 y 0.35+0.15j. Plano sólo usa el primero. El receptor se entrena con pilotos.',
     'offset': 'Desplazamiento complejo aditivo [I,Q] en recepción, estimado junto con el canal a partir de pilotos. No es un desfase de portadora ni una frecuencia CFO.',
     'seed': 'Reproduce la fuente aleatoria de canal, ruido y pilotos. Repetir exactamente fuente, configuración y versión reproduce el ensayo. En perfiles y escenarios Desconocido, cambiar la semilla puede cambiar también la realización del canal.',
-    'symbol_period_ns': 'El panel fija el período en 500 ns para EVA (2 Msímbolos/s) y 250 ns para EPA (4 Msímbolos/s). El período determina la rejilla de retardos y permite convertir las métricas por símbolo a segundos y bits/s.',
+    'symbol_period_ns': 'En EVA publicado y Desconocido · caso B puedes elegir 1, 2 o 4 Msímbolos/s. En los demás escenarios la velocidad viene dada. El período determina la rejilla de retardos y el tiempo que transcurre entre pilotos.',
     'doppler_hz': 'El escenario fija el máximo de las frecuencias de giro por trayecto. EPA y EVA publicados mantienen las fases fijas (0 Hz). EVA con Doppler aproximado usa 70 Hz. En Desconocido · caso B, ajusta el entrenamiento para seguir la variación del canal.',
     'equalizer': 'LS ajusta el filtro con pilotos. ZF y MMSE usan el canal estimado. LMS puede actualizar sus pesos durante los datos. DFE ajusta dos filtros con pilotos y usa las decisiones anteriores para cancelar interferencia. Puede funcionar aunque R2 no obtenga una estimación.',
     'dfe_feedback_length': 'Número de símbolos anteriores que usa el filtro de realimentación del DFE. El filtro directo conserva la longitud M. Una realimentación más larga puede cancelar más ecos, pero requiere más pilotos y puede propagar errores.',
@@ -33,8 +33,8 @@ FIELD_HELP = {
     'step': 'Paso μ de LMS. Un valor grande adapta rápido, pero puede hacer oscilar o divergir el filtro. La estabilidad también depende de la potencia de entrada.',
     'delivery_mode': 'Visualizar hace un único envío y muestra datos dañados si son decodificables, incluso con CRC incorrecto. CRC/ARQ sólo entrega paquetes aceptados; los demás se repiten hasta el límite y después quedan borrados.',
     'max_retransmissions': 'Número máximo de reenvíos después del primero. Valor 3 permite hasta cuatro intentos. Sólo actúa en CRC/ARQ; cero mantiene validación CRC con un único intento. No garantiza recuperar toda la fuente.',
-    'feedback_symbols': 'Periodos de símbolo cobrados por cada ACK/NACK, incluso el último. El retorno es ideal: no tiene ruido ni pérdidas. Sólo cuenta en modo CRC/ARQ.',
-    'turnaround_symbols': 'Espera de retorno/procesamiento por intento, además del ACK/NACK. Consume tiempo y avanza el canal variable aunque no se envíen datos. Sólo cuenta en CRC/ARQ.',
+    'feedback_symbols': 'Tiempo por cada ACK/NACK, incluso el último. En B está fijado en 0,008 ms. En los demás escenarios el panel indica períodos de símbolo. El retorno ideal sólo cuenta en modo CRC/ARQ.',
+    'turnaround_symbols': 'Espera de retorno o procesamiento por intento, además del ACK/NACK. En B está fijada en 0,016 ms. Consume tiempo y avanza el canal variable. Sólo cuenta en CRC/ARQ.',
 }
 
 UI_HELP = {
@@ -61,11 +61,13 @@ UI_HELP = {
     'ber': 'Bits erróneos tras decodificar FEC / bits de trama comparados, sobre todos los intentos. Incluye cabeceras y datos comprimidos; no es la BER del texto o imagen reconstruidos. El original sólo lo usa el evaluador.',
     'per': 'Fracción de paquetes originales que al final no se entregaron exactamente. Incluye datos erróneos mostrados y borrados. La exactitud se comprueba sólo en el evaluador, nunca para decidir ACK.',
     'useful_bits': 'Bits originales de los paquetes recuperados íntegramente. Cada paquete se cuenta una vez por transmisión, aunque haya varios intentos.',
-    'goodput': 'Tasa útil de transferencia G: bits originales de paquetes recuperados completamente divididos por los períodos de símbolo consumidos. Un paquete de 100 bytes aporta 800 bits útiles aunque se envíe varias veces; todos sus intentos cuentan en la duración. Incluye datos de trama, entrenamiento, guardas, retorno y espera.',
+    'gross_bitrate': 'Tasa bruta durante los símbolos de datos: bits por símbolo de la constelación multiplicados por la velocidad de símbolo. Incluye la capacidad usada para cabeceras y redundancia. Pilotos, guardas y esperas ocupan tiempo aparte.',
+    'goodput': 'Tasa útil de aplicación en Mbit/s: bits originales de los paquetes recuperados exactamente, contados una vez, divididos por el tiempo total de transferencia. Incluye el tiempo de trama, pilotos, guardas, retorno, espera y reenvíos.',
+    'transfer_duration': 'Tiempo simulado de transferir toda la fuente, incluidos los reenvíos, el retorno y la espera. En una serie se muestra la media de todas las semillas.',
     'retries': 'Total de intentos adicionales al primero de cada paquete. Una BER calculada sobre intentos puede cambiar con ARQ aunque el error final de paquete baje.',
     'exact': 'Exige que todos los bytes sean correctos y que no haya borrados. Para una serie se muestra cuántas repeticiones lo consiguieron. El evaluador hace la comprobación con la fuente original.',
     'uses': 'Períodos de símbolo consumidos. Incluyen datos, pilotos, guardas, retorno ACK/NACK y espera, con todos los intentos.',
-    'latency': 'Promedio de períodos de símbolo por paquete hasta entrega o abandono, incluidas las retransmisiones y el retorno. Símbolos totales mide la duración de toda la transferencia.',
+    'latency': 'Tiempo medio por paquete en milisegundos desde el primer envío hasta que termina su último intento, incluidos el retorno y la espera. Se incluyen paquetes entregados y abandonados.',
     'crc': 'Número de intentos cuyo CRC32 no coincide; no son necesariamente paquetes finales perdidos. Un paquete puede fallar inicialmente y entregarse en un reintento.',
     'manual': 'La pestaña Guía muestra el manual completo. Usa los enlaces del índice o desplázate por la página.',
 }

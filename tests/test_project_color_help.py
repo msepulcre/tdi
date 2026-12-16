@@ -102,24 +102,58 @@ def test_gui_fields_have_help_and_manual_available(tmp_path,monkeypatch):
     assert '<iframe' not in html and '<script' not in html
 
 
-def test_gui_applies_fixed_propagation_when_switching_profiles(tmp_path,monkeypatch):
+def test_gui_applies_case_b_speed_and_physical_return_when_switching_profiles(tmp_path,monkeypatch):
     from streamlit.testing.v1 import AppTest
     monkeypatch.setenv('TDI_RESULTS_DIR',str(tmp_path/'ensayos'))
     root = Path(__file__).resolve().parents[1]
     at = AppTest.from_file(str(root/'app_proyecto_final.py'),default_timeout=45).run()
-    for channel,period,doppler in [('profile_eva',500.,0.),('profile_epa',250.,0.),
-                                   ('profile_eva_mobile',500.,70.)]:
+    at.selectbox(key='cfg_delivery_mode').select('reliable').run()
+    at.text_area(key='src_text').set_value('Prueba breve').run()
+    for channel,period in [('profile_eva',1000.),('hidden_case_b',250.),('profile_epa',250.),
+                           ('profile_eva_mobile',500.)]:
         at.selectbox(key='cfg_channel').select(channel).run()
         assert not at.exception
-        assert all(field.key not in ('cfg_symbol_period_ns','cfg_doppler_hz') for field in at.number_input)
-        assert any(item.value==f'{period:g} ns · {doppler:g} Hz' for item in at.markdown)
+        case_b = channel in ('profile_eva','hidden_case_b')
+        if case_b:
+            at.selectbox(key='case_b_period_ns').select(period).run()
+        else:
+            assert all(field.key!='case_b_period_ns' for field in at.selectbox)
         at.text_input(key='simulation_name').set_value(channel)
         at.button(key='run').click().run()
         assert not at.exception
         folder = at.session_state['result_folder']
-        settings = json.loads((folder/'configuracion.json').read_text(encoding='utf-8'))['config']
+        _,config = load_experiment(folder)
+        settings = config.to_dict()
         assert settings['channel']==channel
-        assert (settings['symbol_period_ns'],settings['doppler_hz'])==(period,doppler)
+        assert settings['symbol_period_ns']==period
+        if case_b:
+            assert settings['feedback_symbols']*period==8000
+            assert settings['turnaround_symbols']*period==16000
+        metrics = json.loads((folder/'metricas.json').read_text(encoding='utf-8'))
+        assert metrics['gross_bitrate_mbps']==2000/period
+        assert metrics['goodput_mbps']==pytest.approx(metrics['goodput_exact_blocks_bits_per_use']*1000/period)
+        assert metrics['mean_packet_latency_ms']==pytest.approx(metrics['mean_packet_latency_symbols']*period/1e6)
+        assert {'Tasa bruta (Mbit/s)','Tasa útil (Mbit/s)','Latencia media (ms)'} <= {m.label for m in at.metric}
+
+
+def test_legacy_mobile_case_uses_the_effective_symbol_period(tmp_path):
+    from tdi.final_project.result_views import run_metrics
+    source = Source(b'Canal movil')
+    cfg = LinkConfig(channel='hidden_case_b',symbol_period_ns=500.,noise_enabled=False)
+    folder = save_experiment(simulate(source,cfg),tmp_path)
+    config_path = folder/'configuracion.json'
+    envelope = json.loads(config_path.read_text(encoding='utf-8'))
+    envelope['schema'] = 3
+    envelope['config']['symbol_period_ns'] = 250.
+    config_path.write_text(json.dumps(envelope),encoding='utf-8')
+    metrics_path = folder/'metricas.json'
+    original = json.loads(metrics_path.read_text(encoding='utf-8'))
+    physical = {'gross_bitrate_mbps','goodput_mbps','mean_packet_latency_ms','transfer_duration_ms'}
+    metrics_path.write_text(json.dumps({k:v for k,v in original.items() if k not in physical}),encoding='utf-8')
+    _,loaded = load_experiment(folder)
+    assert loaded.symbol_period_ns==500.
+    metrics = run_metrics(folder)
+    assert all(metrics[key]==pytest.approx(original[key]) for key in physical)
 
 
 @pytest.mark.parametrize(('option','filename','size'),[

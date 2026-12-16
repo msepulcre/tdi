@@ -10,6 +10,7 @@ from .frames import encode_frame,decode_frame,bytes_to_bits,bits_to_bytes
 from .modulation import modulate,demodulate
 from .channel import FIRChannel
 from .receiver import receive_chunk
+from .result_views import physical_metrics
 from .modulation import bit_llr,interleaver_permutation
 from tdi.channel_coding.secded import secded_encode,secded_decode
 from tdi.channel_coding.convolutional import convolutional_decode_llr
@@ -267,6 +268,7 @@ def simulate(source: Source, config: LinkConfig) -> SimulationResult:
                'image_mse_on_decodable_pixels':float(np.mean((reference[valid].astype(float)-reconstructed[valid])**2))
                     if source.kind=='image' and np.any(valid) else None,
                'seconds':perf_counter()-started}
+    metrics.update(physical_metrics(metrics,config))
     # Nombres nuevos precisan el denominador en ARQ. Se conservan los nombres
     # históricos para no romper los análisis CSV de la primera versión.
     metrics['source_ber_on_delivered_blocks'] = metrics['source_ber_on_decodable_blocks']

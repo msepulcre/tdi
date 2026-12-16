@@ -45,10 +45,13 @@ CHANNEL_LABELS = {
 }
 PANEL_PROFILE_SETTINGS = {
     'profile_epa': {'symbol_period_ns': 250., 'doppler_hz': 0.},
-    'profile_eva': {'symbol_period_ns': 500., 'doppler_hz': 0.},
+    'profile_eva': {'doppler_hz': 0.},
     'profile_eva_mobile': {'symbol_period_ns': 500., 'doppler_hz': 70.},
-    'hidden_profile': {'symbol_period_ns': 250.},
 }
+CASE_B_CHANNELS = ('profile_eva','hidden_case_b')
+CASE_B_PERIODS_NS = (500.,250.,1000.)
+CASE_B_FEEDBACK_MS = .008
+CASE_B_WAIT_MS = .016
 st.set_page_config(page_title='Simulador de comunicaciones · TDI',layout='wide')
 st.html('''<style>
 [data-testid="stHeader"] {min-height:0!important;height:2.45rem!important;pointer-events:none;}
@@ -127,7 +130,12 @@ st.html('''<style>
 
 def set_defaults(config):
     values = config.to_dict()
+    if config.channel in CASE_B_CHANNELS:
+        values.update(feedback_symbols=LinkConfig.feedback_symbols,turnaround_symbols=LinkConfig.turnaround_symbols)
     st.session_state['defaults'] = values
+    st.session_state['case_b_period_ns'] = (
+        config.symbol_period_ns if config.channel in CASE_B_CHANNELS and config.symbol_period_ns in CASE_B_PERIODS_NS
+        else CASE_B_PERIODS_NS[0])
     for field,value in values.items():
         if field in ('taps','offset'):
             value = json.dumps(value)
@@ -293,6 +301,8 @@ with setup, st.container(key='panel_enlace'):
     with scenario:
         cfg['channel'] = select('Escenario','channel',list(CHANNEL_LABELS))
     public_taps = cfg['channel'].startswith('known_')
+    case_b = cfg['channel'] in CASE_B_CHANNELS
+    cfg['symbol_period_ns'] = LinkConfig.symbol_period_ns
     cfg.update(PANEL_PROFILE_SETTINGS.get(cfg['channel'], {}))
     with coeff:
         taps = st.text_input('Taps [I,Q]',json.dumps(defaults['taps']),key='cfg_taps',
@@ -305,13 +315,13 @@ with setup, st.container(key='panel_enlace'):
     with snr:
         cfg['esn0_db'] = decimal('Es/N0 (dB)','esn0_db',-20.,80.,.5,disabled=not cfg['noise_enabled'])
     with propagation:
-        if cfg['channel'].startswith('profile_'):
-            st.caption('Período y Doppler máximo',
-                       help=FIELD_HELP['symbol_period_ns']+' '+FIELD_HELP['doppler_hz'])
-            st.markdown(f"{cfg['symbol_period_ns']:g} ns · {cfg['doppler_hz']:g} Hz")
-        elif cfg['channel'].startswith('hidden'):
-            st.caption('Propagación')
-            st.markdown('Fijada por el escenario')
+        if case_b:
+            cfg['symbol_period_ns'] = st.selectbox('Velocidad de símbolo',CASE_B_PERIODS_NS,
+                format_func=lambda period:f'{1000/period:g} Msímbolos/s · {period:g} ns',
+                key='case_b_period_ns',help=FIELD_HELP['symbol_period_ns'])
+        else:
+            st.caption('Velocidad de símbolo',help=FIELD_HELP['symbol_period_ns'])
+            st.markdown(f"{1000/cfg['symbol_period_ns']:g} Msímbolos/s · {cfg['symbol_period_ns']:g} ns")
 
     lane('Receptor →')
     estimation_col,eq_col,demod_col,decoding_col,end_col = st.columns([1.35,1.5,1.12,1.12,1.12], gap='small')
@@ -376,12 +386,23 @@ with setup, st.container(key='panel_enlace'):
         with mode:
             cfg['delivery_mode'] = select('Modo de entrega','delivery_mode',['visualize','reliable'])
         arq = cfg['delivery_mode']=='reliable'
+        if case_b:
+            cfg['feedback_symbols'] = round(CASE_B_FEEDBACK_MS * 1e6 / cfg['symbol_period_ns'])
+            cfg['turnaround_symbols'] = round(CASE_B_WAIT_MS * 1e6 / cfg['symbol_period_ns'])
         with retries:
             cfg['max_retransmissions'] = integer('Reenvíos máx.','max_retransmissions',0,10,disabled=not arq)
         with feedback:
-            cfg['feedback_symbols'] = integer('ACK/NACK (símbolos)','feedback_symbols',1,4096,disabled=not arq)
+            if case_b:
+                st.caption('ACK/NACK',help=FIELD_HELP['feedback_symbols'])
+                st.markdown(f'{CASE_B_FEEDBACK_MS:g} ms' if arq else '—')
+            else:
+                cfg['feedback_symbols'] = integer('ACK/NACK (símbolos)','feedback_symbols',1,4096,disabled=not arq)
         with wait:
-            cfg['turnaround_symbols'] = integer('Espera (símbolos)','turnaround_symbols',0,4096,disabled=not arq)
+            if case_b:
+                st.caption('Espera',help=FIELD_HELP['turnaround_symbols'])
+                st.markdown(f'{CASE_B_WAIT_MS:g} ms' if arq else '—')
+            else:
+                cfg['turnaround_symbols'] = integer('Espera (símbolos)','turnaround_symbols',0,4096,disabled=not arq)
 
     with series_panel:
         lane('Simulación')
@@ -467,10 +488,12 @@ def show_metrics(metrics, runs):
         ('Paquetes incorrectos',f"{100*metrics['packet_error_rate']:.1f} %",'per'),
         ('Bits útiles',f"{metrics['useful_bits']:,}".replace(',', ' '),'useful_bits'),
         ('Símbolos totales',f"{metrics['channel_uses']:,}".replace(',', ' '),'uses'),
-        ('Bits útiles por símbolo',f"{metrics['goodput_exact_blocks_bits_per_use']:.3f}",'goodput'),
+        ('Tasa bruta (Mbit/s)',f"{metrics['gross_bitrate_mbps']:.3f}",'gross_bitrate'),
+        ('Tasa útil (Mbit/s)',f"{metrics['goodput_mbps']:.3f}",'goodput'),
         ('Retransmisiones',metrics['retransmissions'],'retries'),
         ('Fallos de CRC',metrics['crc_failed_attempts'],'crc'),
-        ('Latencia (símbolos)',f"{metrics['mean_packet_latency_symbols']:.0f}",'latency'),
+        ('Latencia media (ms)',f"{metrics['mean_packet_latency_ms']:.3f}",'latency'),
+        ('Transferencia media (ms)',f"{metrics['transfer_duration_ms']/len(runs):.3f}",'transfer_duration'),
         ('Reconstrucción exacta',exact,'exact'),
     )
     with st.grid(columns='auto',min_column_width=175,gap='small'):
@@ -496,13 +519,16 @@ def show_series(folder,runs,metrics):
     rows = [{'Semilla':seed,'Errores tras FEC':m['errors_after_fec'],'Bits tras FEC':m['bits_after_fec'],
              'BER tras FEC':m['ber_after_fec'],'PER (%)':100*m['packet_error_rate'],
              'Bits útiles':m['useful_bits'],'Símbolos totales':m['channel_uses'],
-             'Bits útiles por símbolo':m['goodput_exact_blocks_bits_per_use'],
-             'Latencia (símbolos)':m['mean_packet_latency_symbols'],
+             'Tasa bruta (Mbit/s)':m['gross_bitrate_mbps'],
+             'Tasa útil (Mbit/s)':m['goodput_mbps'],
+             'Latencia media (ms)':m['mean_packet_latency_ms'],
+             'Transferencia (ms)':m['transfer_duration_ms'],
              'Reconstrucción exacta':'Sí' if m['exact_reconstruction'] else 'No'} for seed,m in runs.items()]
     st.dataframe(rows,hide_index=True,column_config={
         'BER tras FEC':st.column_config.NumberColumn(format='%.4g'),
         'PER (%)':st.column_config.NumberColumn(format='%.2f'),
-        'Bits útiles por símbolo':st.column_config.NumberColumn(format='%.4f'),
+        **{key:st.column_config.NumberColumn(format='%.4f') for key in (
+            'Tasa bruta (Mbit/s)','Tasa útil (Mbit/s)','Latencia media (ms)','Transferencia (ms)')},
     })
     data = StringIO()
     writer = csv.DictWriter(data,fieldnames=rows[0])
@@ -512,10 +538,9 @@ def show_series(folder,runs,metrics):
                        file_name='semillas.csv',mime='text/csv')
     with st.expander('Medias y dispersión entre semillas'):
         summary = []
-        for label,key in (('BER tras FEC','BER tras FEC'),('PER (%)','PER (%)'),
-                          ('Bits útiles por símbolo','Bits útiles por símbolo'),
-                          ('Latencia media (símbolos)','Latencia (símbolos)')):
-            values = np.array([row[key] for row in rows])
+        for label in ('BER tras FEC','PER (%)','Tasa bruta (Mbit/s)','Tasa útil (Mbit/s)',
+                      'Latencia media (ms)','Transferencia (ms)'):
+            values = np.array([row[label] for row in rows])
             summary.append({'Métrica':label,'Media':f'{values.mean():.4g}',
                             'Desviación típica':f'{values.std(ddof=1):.4g}',
                             'Mínimo':f'{values.min():.4g}','Máximo':f'{values.max():.4g}'})
@@ -594,7 +619,7 @@ def show_results(folder,controls):
     with config.popover('Ver configuración'):
         excluded_fields = INTERNAL_DECODER_FIELDS
         if cfg.channel.startswith('hidden'):
-            excluded_fields = excluded_fields | {'taps','symbol_period_ns','doppler_hz'}
+            excluded_fields = excluded_fields | {'taps','doppler_hz'}
         settings = {key:value for key,value in cfg.to_dict().items() if key not in excluded_fields}
         settings['channel'] = CHANNEL_LABELS[cfg.channel]
         if cfg.equalizer not in PANEL_EQUALIZERS or cfg.decoder_decision!='hard':
@@ -607,7 +632,7 @@ def show_results(folder,controls):
     channel_level = f'Es/N₀ = {cfg.esn0_db:g} dB' if cfg.noise_enabled else 'ruido desactivado'
     scope = f'{len(paths)} semillas' if seed is None else f'Semilla {seed}'
     st.caption(f'{scope} · {source.name} · {len(source.data)} bytes · {cfg.modulation} · '
-               f'{cfg.coding} · {CHANNEL_LABELS[cfg.channel]} · {channel_level}')
+               f'{cfg.coding} · {CHANNEL_LABELS[cfg.channel]} · {1000/cfg.symbol_period_ns:g} Msímbolos/s · {channel_level}')
     with st.container(key='resultados_contenido'):
         if seed is None:
             runs = {value:run_metrics(path) for value,path in paths.items()}

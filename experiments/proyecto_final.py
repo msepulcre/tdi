@@ -37,7 +37,7 @@ def main():
         data = demo_image() if args.demo=='image' else demo_text()
     if args.config:
         payload = json.loads(args.config.read_text(encoding='utf-8'))
-        config = LinkConfig.from_dict(payload.get('config',payload))
+        config = LinkConfig.from_saved_dict(payload) if 'schema' in payload else LinkConfig.from_dict(payload.get('config',payload))
     overrides = {name:getattr(args,name) for name in ('delivery_mode','max_retransmissions',
                  'feedback_symbols','turnaround_symbols') if getattr(args,name) is not None}
     try:

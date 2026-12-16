@@ -5,6 +5,7 @@ import tempfile
 import numpy as np
 from .simulation import simulate
 from .reporting import save_experiment,write_csv,write_json
+from .result_views import physical_metrics
 
 
 @dataclass(frozen=True)
@@ -37,11 +38,13 @@ def _evaluate(source,config,goals,trials,collect,progress):
                      'goodput_bits_per_use':m['goodput_exact_blocks_bits_per_use'],
                      'latency_symbols':m['mean_packet_latency_symbols'],
                      'exact_reconstruction':m['exact_reconstruction']})
+        rows[-1].update(physical_metrics(m,cfg))
         rows[-1].update(collect(result, i))
         if progress:
             progress(i+1,trials)
     summary = {}
-    for key in ('packet_error_rate','goodput_bits_per_use','latency_symbols'):
+    for key in ('packet_error_rate','goodput_bits_per_use','latency_symbols','gross_bitrate_mbps',
+                'goodput_mbps','mean_packet_latency_ms','transfer_duration_ms'):
         values = np.array([r[key] for r in rows])
         summary[key] = {'mean':float(values.mean()),'std_between_runs':float(values.std(ddof=1)),
                         'min':float(values.min()),'max':float(values.max())}

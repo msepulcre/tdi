@@ -49,10 +49,12 @@ o eliminar simulaciones guardadas. El signo **?** explica cada campo y
 
 ## Métricas
 
-La tasa útil G, llamada goodput en los archivos, es el número de bits originales
-de paquetes recuperados completamente dividido por los períodos de símbolo
-consumidos en toda la transferencia. Un paquete retransmitido sólo aporta una
-copia útil al numerador; todos sus intentos cuentan en la duración.
+La tasa bruta es la capacidad de la modulación en Mbit/s durante los símbolos
+de datos. La tasa útil de aplicación divide los bits originales de paquetes
+recuperados íntegramente por el tiempo total de transferencia. Un paquete
+retransmitido aporta una sola copia útil. Todos sus intentos cuentan en la
+duración. La latencia media por paquete y la duración de la transferencia
+se muestran en ms.
 
 Se estudian también errores de bit, paquetes incorrectos o perdidos, latencia,
 error de entrenamiento y reconstrucción de imagen. El guion define cada métrica
@@ -66,20 +68,21 @@ El resumen conjunto calcula los cocientes a partir de los totales.
   **Quijote de prueba**. **Multitrayecto** con los cuatro coeficientes del guion
   y **Desconocido · caso A**,
   ambos a 10 dB.
-  PER media ≤0.10, tasa útil media ≥0.55 bits originales/período y latencia
-  media por paquete ≤6000 períodos en cada condición.
+  Velocidad fija de 4 Msímbolos/s. PER media ≤0.10, tasa útil media ≥2,20 Mbit/s
+  y latencia media por paquete ≤1,50 ms en cada condición.
 - **B. Transmisión de imágenes desde una unidad móvil.** Seleccionad
   **Imagen de ejemplo**, carta RGB de 64×64.
-  **EVA · perfil publicado** (500 ns preconfigurados) y **Desconocido · caso B**,
-  ambos a 20 dB. Ajustad el entrenamiento para seguir la variación del segundo canal.
-  PER media ≤0.02,
-  tasa útil media ≥0.45 y latencia media ≤3000.
+  **EVA · perfil publicado** y **Desconocido · caso B**, ambos a 20 dB.
+  Comparad dos velocidades entre 1, 2 y 4 Msímbolos/s con dos intervalos de
+  entrenamiento. Mantened la velocidad elegida al pasar al segundo canal.
+  PER media ≤0.02, tasa útil media ≥1,20 Mbit/s y latencia media ≤0,90 ms.
 - **C. Transmisión de telemetría con retorno retardado:** tabla de 96 registros,
   1668 bytes, seleccionable como **Telemetría de ejemplo**.
   **EPA · perfil publicado** (250 ns preconfigurados) y
-  **Desconocido · caso C**, ambos a 15 dB. Confirmación de 16 períodos y espera de
-  2048 para validar; comparación con 32 en EPA.
-  En cada condición: PER media ≤0.05, tasa útil media ≥0.45 y latencia media ≤6500.
+  **Desconocido · caso C**, ambos a 15 dB y 4 Msímbolos/s. Confirmación de
+  0,004 ms (16 períodos) y espera de 0,512 ms (2048 períodos) para validar.
+  Comparación con 0,008 ms (32 períodos) en EPA. En cada condición, PER media
+  ≤0.05, tasa útil media ≥1,80 Mbit/s y latencia media ≤1,625 ms.
 
 **DFE con pilotos** es una opción de recepción en los tres casos. Seleccionad la
 longitud del filtro directo con **Longitud M** y el número de decisiones
@@ -87,7 +90,8 @@ anteriores usadas para cancelar ecos con **Taps DFE**. Podéis incluirlo como
 alternativa a un ecualizador lineal en una de las comparaciones del receptor.
 
 Los tres casos utilizan CRC/ARQ con hasta tres retransmisiones permitidas.
-En A y B se cobra un ACK/NACK de 16 períodos y una espera de 32 por intento.
+En A se introducen 16 períodos de ACK/NACK y 32 de espera por intento.
+En B el panel fija esos tiempos en 0,008 y 0,016 ms a cualquier velocidad.
 
 Las fuentes, modelos y valores impuestos por cada caso se mantienen durante la
 comparación. Las fuentes comunes están en `datos/proyecto_final/`.

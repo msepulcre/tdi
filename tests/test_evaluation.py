@@ -26,7 +26,7 @@ def test_goals_use_observations_and_export_each_seed(tmp_path,monkeypatch):
         seeds.append(config.seed)
         return SimpleNamespace(metrics={'packets':10,'packet_error_rate':next(outcomes),
             'goodput_exact_blocks_bits_per_use':.5,'mean_packet_latency_symbols':100.,
-            'exact_reconstruction':False})
+            'channel_uses':1000,'exact_reconstruction':False})
     saved = []
     def save(result,base,label):
         saved.append(label)
@@ -39,6 +39,8 @@ def test_goals_use_observations_and_export_each_seed(tmp_path,monkeypatch):
     assert report['all_met_in_sample']
     assert report['summary']['packet_error_rate']['mean']==pytest.approx(.2)
     assert report['summary']['packet_error_rate']['std_between_runs']==pytest.approx(.1)
+    assert report['summary']['goodput_mbps']['mean']==pytest.approx(2.)
+    assert report['summary']['mean_packet_latency_ms']['mean']==pytest.approx(.025)
     assert json.loads((folder/'evaluacion.json').read_text(encoding='utf-8'))['trials']==3
 
 

@@ -135,7 +135,7 @@ La entrada es el vector de símbolos transmitidos, incluidos pilotos y guardas. 
 | Coeficientes propios | Entre 1 y 16 coeficientes complejos como pares [I,Q] en Multitrayecto. Plano usa el primero. |
 | Desplazamiento | Valor complejo aditivo [I,Q]. Se estima a partir de pilotos; no representa un error de frecuencia de portadora. |
 | Ruido y E_s/N_0 | Ruido activable; relación entre -20 y 80 dB en el panel, definida antes del canal, no una SNR medida tras él. |
-| Período de símbolo | Fijado por el escenario. El panel aplica 500 ns a EVA (referencia de B) y 250 ns a EPA (referencia de C). El período define la rejilla de retardos. |
+| Velocidad de símbolo | En los dos escenarios de B se elige 1, 2 o 4 Msímbolos/s. A y C usan 4 Msímbolos/s. El período define la rejilla de retardos. |
 | Doppler máximo | Fijado por el escenario. EPA y EVA publicados tienen fases fijas (0 Hz), la variante EVA móvil usa 70 Hz y **Desconocido · caso B** tiene una variación preconfigurada. |
 
 En **Desconocido · caso B**, estudiad la variación del canal cambiando
@@ -224,8 +224,8 @@ El retorno se modela ideal, sin errores ni pérdidas. Su duración y espera se c
 |---|---|
 | Modo | Visualizar errores: un intento, sin retorno, mostrando contenido decodificable. CRC y retransmisiones: sólo entrega paquetes aceptados y repite los demás hasta el límite. |
 | Retransmisiones | De 0 a 10 reenvíos después del primero. El valor 3 permite hasta cuatro intentos; los casos pueden restringir este rango. |
-| Confirmación | Entre 1 y 4096 períodos por ACK/NACK, sólo en el modo con validación y retransmisiones. |
-| Espera | Entre 0 y 4096 períodos adicionales por intento. Representa espera de retorno o procesamiento. |
+| Confirmación | En B se fija en 0,008 ms. En A y C se introduce en períodos de símbolo. Se aplica en CRC/ARQ. |
+| Espera | En B se fija en 0,016 ms. En A y C se introduce en períodos de símbolo. Se aplica en CRC/ARQ. |
 
 ### Control de la simulación
 La semilla es un entero entre 0 y 2^32-1 que determina ruido, pilotos, secuencia de aleatorización y, cuando corresponde, realización del canal. Debe conservarse con la fuente y la configuración.
@@ -267,18 +267,17 @@ una ayuda **?**.
 
 ## Métricas de evaluación
 
-La **tasa útil de transferencia G**, denominada goodput en los CSV, es el número
-de bits originales de paquetes recuperados completamente dividido por los
-períodos de símbolo consumidos en toda la transferencia. El panel la muestra
-como **Bits útiles por símbolo**, junto con el numerador (**Bits útiles**) y el
-denominador (**Símbolos totales**). Se cuentan todos los períodos consumidos,
-incluidas las esperas.
+La **tasa bruta** en Mbit/s multiplica la velocidad de símbolo por los bits
+de la constelación. Es la capacidad durante los símbolos de datos, que
+transportan también cabeceras, redundancia y relleno. La **tasa útil de
+aplicación** cuenta los bits originales de paquetes recuperados íntegramente
+y divide por el tiempo total de transferencia. Pilotos, guardas, ACK/NACK,
+esperas y reenvíos cuentan en el tiempo total.
 
-El período de símbolo Tₛ fija la tasa de símbolos (1/Tₛ). Para un escenario
-con Tₛ especificado, multiplica los períodos por Tₛ para obtener segundos y
-divide G por Tₛ para obtener bits/s. Por ejemplo, 1000 períodos son 0,5 ms
-en EVA (500 ns) y 0,25 ms en EPA (250 ns). Los objetivos del proyecto se
-expresan en períodos y en bits útiles por período para el Tₛ fijado.
+El período Tₛ permite convertir N períodos en N × Tₛ segundos y la tasa
+normalizada G en G / Tₛ bits/s. La latencia media por paquete y la duración
+total se muestran en ms. Los objetivos del proyecto utilizan la tasa útil
+en Mbit/s y la latencia en ms. Las métricas normalizadas se conservan en los CSV.
 
 Si un paquete de 100 bytes se recibe tras tres intentos, aporta 800 bits útiles
 una sola vez, mientras que su duración incluye los tres intentos, sus respuestas
@@ -500,7 +499,7 @@ python -m experiments.proyecto_final --demo text --delivery-mode reliable --max-
 
 Los cuatro argumentos de entrega sobrescriben únicamente esos campos si se
 proporcionan junto con un experimento cargado o un JSON. Las exportaciones nuevas
-usan esquema 3. Se siguen cargando los ensayos de esquemas 1 y 2: los campos ausentes
+usan esquema 4. Se siguen cargando los ensayos de esquemas 1, 2 y 3: los campos ausentes
 se completan con el modo de visualización y sus valores predeterminados.
 Para reproducir exactamente una versión antigua, usar su instantánea de código.
 
