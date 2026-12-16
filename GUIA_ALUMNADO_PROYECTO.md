@@ -98,15 +98,17 @@ comparación. Las fuentes comunes están en `datos/proyecto_final/`.
 
 ## Evaluación experimental
 
-Por caso se ejecutan ocho series de exploración. En el canal de referencia
-se hacen cuatro combinaciones de dos parámetros y una comparación controlada
-adicional. En el canal desconocido se prueba primero el diseño sin alterar sus ajustes y
-luego se comparan dos ajustes basados en las medidas de recepción.
+En cada caso encontrad una configuración completa para el primer canal. Para
+justificarla, comparad las alternativas del guion. Por ejemplo, probar dos
+tamaños de paquete con Huffman y dos sin compresión da cuatro pruebas del
+sistema completo. Los límites se aplican al diseño final. Las pruebas que
+incumplan un límite también sirven para decidir qué cambiar.
 
-Se usan 101–103 para el estudio de configuraciones y 901–905 para validar la
-selección final en cada una de las dos condiciones. Un cambio posterior requiere declarar el
-rediseño y utilizar semillas nuevas. Se conserva fuente, configuración,
-recuentos, semillas y archivos de resultados.
+Probad primero el mismo diseño en el segundo canal. Tras evaluar dos ajustes
+motivados por las medidas, podéis conservar una configuración común o usar
+ajustes de recepción distintos con el mismo transmisor, respetando las
+condiciones del caso. Usad las semillas 101–103 para elegir y 901–905 para
+validar en ambos canales. Guardad la fuente, la configuración y los resultados.
 
 ## Informe y presentación
 

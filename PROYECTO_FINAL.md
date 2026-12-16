@@ -584,12 +584,14 @@ imágenes de inspección en un canal desconocido y telemetría con retorno retar
 Las especificaciones se indican en el guion y se resumen en
 `GUIA_ALUMNADO_PROYECTO.md`. Se emplean modelos equivalentes de banda base.
 
-Cada caso tiene un canal multitrayecto de referencia y un escenario de
-transferencia en el panel: **Desconocido · caso A**, **Desconocido · caso B** o
-**Desconocido · caso C**. A usa Multitrayecto; B, EVA; C, EPA. Se estudian cinco
-series de referencia y tres en el canal desconocido, incluido el traslado sin cambiar
-el diseño. Se utilizan semillas reservadas para validar en los dos canales. Para comprobar los
-límites, consultad las medias por semilla en **Medias y dispersión entre semillas**.
+El primer canal es **Multitrayecto** en A, **EVA** en B y **EPA** en C. Probad
+en él las alternativas del guion para encontrar un diseño completo. Repetid
+el diseño en **Desconocido · caso A**, **Desconocido · caso B** o
+**Desconocido · caso C**, según corresponda. Conservad el transmisor y ajustad
+el receptor si hace falta, respetando las condiciones de cada caso. Podéis
+entregar una configuración común a ambos canales si cumple en los dos.
+Los límites se aplican a la configuración final de cada canal. Comprobadlos
+con las semillas de validación en **Medias y dispersión entre semillas**.
 Las fuentes comunes se conservan en `datos/proyecto_final/`.
 
 ## Ejemplo de duración y tasa útil
