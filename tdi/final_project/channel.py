@@ -7,19 +7,24 @@ from .profiles import make_profile,SOURCE_URL
 
 
 CASE_A_CHANNELS = ('reference_case_a','hidden_case_a')
-CASE_A_RATES = (1,2,3,4,5)
-CASE_A_REFERENCE_PERIOD_NS = 250.
-CASE_A_ESN0_DB = 10.
-CASE_A_ACK_NS = 4000
-CASE_A_WAIT_NS = 8000
+CASE_B_CHANNELS = ('reference_case_b','hidden_case_b')
+CASE_C_CHANNELS = ('reference_case_c','hidden_case_c')
+CASE_RATES = (1,2,3,4,5)
+FIR_REFERENCE_PERIOD_NS = 250.
 CASE_A_REFERENCE_TAPS = (.96+.05j, .32-.12j, -.19+.17j, .15+.04j)
 CASE_A_HIDDEN_TAPS = (.16+.12j, -.14+.10j, .09-.17j, .91+.12j, .27-.20j, -.15-.07j)
 CASE_C_HIDDEN_TAPS = (.22-.18j, .72+.20j, -.33+.30j, .12-.22j, .14+.06j)
+CASE_OPERATING_CONDITIONS = {
+    **dict.fromkeys(CASE_A_CHANNELS, (250.,10.,4000,8000,'Quijote de prueba')),
+    **dict.fromkeys(CASE_B_CHANNELS, (500.,20.,8000,16000,'Imagen de ejemplo')),
+    **dict.fromkeys(CASE_C_CHANNELS, (250.,15.,4000,512000,'Telemetría de ejemplo')),
+}
 
 
 def effective_esn0_db(config):
-    if config.channel in CASE_A_CHANNELS:
-        return config.esn0_db + 10*np.log10(config.symbol_period_ns/CASE_A_REFERENCE_PERIOD_NS)
+    if config.channel in CASE_OPERATING_CONDITIONS and not config.legacy_case_model:
+        reference_period = CASE_OPERATING_CONDITIONS[config.channel][0]
+        return config.esn0_db + 10*np.log10(config.symbol_period_ns/reference_period)
     return config.esn0_db
 
 
@@ -31,22 +36,23 @@ class FIRChannel:
         self.paths = None
         self.period_ns = config.symbol_period_ns
         self.mobile_profile = config.channel in ('profile_eva_mobile','hidden_case_b')
-        if config.channel.startswith('profile_') or config.channel in ('hidden_profile','hidden_case_b'):
-            self.profile = 'EPA' if config.channel=='profile_epa' else 'EVA'
+        if config.channel.startswith('profile_') or config.channel in (
+                'hidden_profile','hidden_case_b','reference_case_b','reference_case_c'):
+            self.profile = 'EPA' if config.channel in ('profile_epa','reference_case_c') else 'EVA'
             self.h,self.path_indices,self.amplitudes,self.paths = make_profile(self.profile,self.period_ns,rng)
             doppler = 300. if config.channel=='hidden_case_b' else config.doppler_hz
             self.frequencies = doppler*rng.uniform(-1,1,len(self.amplitudes))
-        elif config.channel in CASE_A_CHANNELS:
-            gains = np.array(CASE_A_REFERENCE_TAPS if config.channel=='reference_case_a' else CASE_A_HIDDEN_TAPS)
-            if config.channel=='hidden_case_a':
+        elif config.channel in (*CASE_A_CHANNELS,'hidden_case_c'):
+            taps = {'reference_case_a':CASE_A_REFERENCE_TAPS,'hidden_case_a':CASE_A_HIDDEN_TAPS,
+                    'hidden_case_c':CASE_C_HIDDEN_TAPS}[config.channel]
+            gains = np.array(taps)
+            if config.channel.startswith('hidden'):
                 gains *= np.exp(1j*rng.uniform(-.25,.25,len(gains)))
-            self.path_delays_ns = CASE_A_REFERENCE_PERIOD_NS*np.arange(len(gains))
-            indices = np.floor(self.path_delays_ns/self.period_ns+.5).astype(int)
+            self.path_delays_ns = FIR_REFERENCE_PERIOD_NS*np.arange(len(gains))
+            period = FIR_REFERENCE_PERIOD_NS if config.channel=='hidden_case_c' and config.legacy_case_model else self.period_ns
+            indices = np.floor(self.path_delays_ns/period+.5).astype(int)
             self.h = np.zeros(indices[-1]+1,complex)
             np.add.at(self.h,indices,gains)
-        elif config.channel=='hidden_case_c':
-            self.h = np.array(CASE_C_HIDDEN_TAPS)
-            self.h *= np.exp(1j*rng.uniform(-.25,.25,len(self.h)))
         elif config.channel.startswith('hidden'):
             self.h = np.array([.85+.22j,.42-.28j,-.17+.12j])
             self.h *= np.exp(1j*rng.uniform(-.2,.2,len(self.h)))

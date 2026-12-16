@@ -64,51 +64,24 @@ El resumen conjunto calcula los cocientes a partir de los totales.
 
 ## Casos de estudio
 
-- **A. Distribución de textos por un enlace de radio.** Seleccionad
-  **Multitrayecto · caso A** o **Desconocido · caso A** cargan el extracto del
-  Quijote de 5056 bytes. Diseñad por separado para cada canal y elegid entre
-  1 y 5 Msímbolos/s. La referencia de ruido es 10 dB a 4 Msímbolos/s.
-  PER media ≤0.10, tasa útil media ≥2,20 Mbit/s y latencia media ≤1,50 ms.
-  Entre las opciones probadas que cumplan, elegid la menor velocidad y, a
-  igualdad de velocidad, la menor latencia por paquete.
-- **B. Transmisión de imágenes desde una unidad móvil.** Seleccionad
-  **Imagen de ejemplo**, carta RGB de 64×64.
-  **EVA · perfil publicado** y **Desconocido · caso B**, ambos a 20 dB.
-  Comparad dos velocidades entre 1, 2 y 4 Msímbolos/s con el mismo intervalo de
-  entrenamiento. Probad otro intervalo a la velocidad elegida y mantened esa
-  velocidad al pasar al segundo canal.
-  PER media ≤0.02, tasa útil media ≥1,20 Mbit/s y latencia media ≤0,90 ms.
-- **C. Transmisión de telemetría con retorno retardado:** tabla de 96 registros,
-  1668 bytes, seleccionable como **Telemetría de ejemplo**.
-  **EPA · perfil publicado** (250 ns preconfigurados) y
-  **Desconocido · caso C**, ambos a 15 dB y 4 Msímbolos/s. Confirmación de
-  0,004 ms (16 períodos) y espera de 0,512 ms (2048 períodos) para validar.
-  Comparación con 0,008 ms (32 períodos) en EPA. En cada condición, PER media
-  ≤0.05, tasa útil media ≥1,80 Mbit/s y latencia media ≤1,625 ms.
+| Caso | Canales en el panel | PER final media | Tasa útil media mínima | Latencia media máxima |
+|---|---|---:|---:|---:|
+| A | Multitrayecto · caso A y Desconocido · caso A | 10 % | 2,20 Mbit/s | 1,50 ms |
+| B | EVA publicado · caso B y Desconocido · caso B | 2 % | 1,20 Mbit/s | 0,90 ms |
+| C | EPA publicado · caso C y Desconocido · caso C | 5 % | 1,80 Mbit/s | 1,625 ms |
 
-**DFE con pilotos** es una opción de recepción en los tres casos. Seleccionad la
-longitud del filtro directo con **Longitud M** y el número de decisiones
-anteriores usadas para cancelar ecos con **Taps DFE**. Podéis incluirlo como
-alternativa a un ecualizador lineal en una de las comparaciones del receptor.
-
-Los tres casos utilizan CRC/ARQ con hasta tres retransmisiones permitidas.
-En A se fijan 0,004 ms de ACK/NACK y 0,008 ms de espera por intento.
-En B el panel fija esos tiempos en 0,008 y 0,016 ms a cualquier velocidad.
-
-Las fuentes, modelos y valores impuestos por cada caso se mantienen durante la
-comparación. Las fuentes comunes están en `datos/proyecto_final/`.
+El panel fija la fuente, el ruido, el retorno y el máximo de tres reenvíos.
+Podéis elegir de 1 a 5 Msímbolos/s y todos los ajustes libres del transmisor
+y del receptor. Al variar la velocidad cambian los retardos en períodos de
+símbolo y el Es/N₀ efectivo.
 
 ## Evaluación experimental
 
-En A elegid todos los ajustes libres en cada canal, incluida la compresión
-y el tamaño de paquete. Justificad la velocidad y la latencia obtenidas con
-las pruebas que hagáis. Para B y C, seguid las comparaciones de sus apartados.
-
-En B y C, probad el diseño seleccionado en el segundo canal. Si cumple, podéis
-conservar una configuración común. Si hace falta, ajustad la recepción a
-partir de las medidas, manteniendo el transmisor y respetando las
-condiciones del caso. Usad las semillas 101–103 para elegir y 901–905 para
-validar en ambos canales. Guardad la fuente, la configuración y los resultados.
+Buscad el diseño por separado para cada canal. Entre las configuraciones que
+probéis y cumplan los tres requisitos, elegid la de menor velocidad y, a
+igualdad de velocidad, la de menor latencia media. Justificad la elección con
+las métricas de las alternativas. Usad las semillas 101–103 para probar y
+901–905 para validar en cada canal.
 
 ## Informe y presentación
 

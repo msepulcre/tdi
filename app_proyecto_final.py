@@ -10,8 +10,7 @@ import numpy as np
 from PIL import Image
 import streamlit as st
 from tdi.final_project.config import LinkConfig
-from tdi.final_project.channel import (CASE_A_CHANNELS,CASE_A_RATES,CASE_A_ESN0_DB,
-                                       CASE_A_ACK_NS,CASE_A_WAIT_NS,effective_esn0_db)
+from tdi.final_project.channel import CASE_OPERATING_CONDITIONS,CASE_RATES,effective_esn0_db
 from tdi.final_project.sources import demo_text,demo_image,text_source,image_source
 from tdi.final_project.simulation import simulate
 from tdi.final_project.reporting import (export_results_zip,save_experiment,load_experiment,list_experiments,
@@ -30,7 +29,7 @@ RESULTS_TAB = 'Resultados'
 HISTORY = 'Simulaciones realizadas'
 GUIDE = 'Guía'
 PANEL_EQUALIZERS = ('direct','ls','zf','estimated_mmse','lms','dfe','wiener_oracle')
-INTERNAL_DECODER_FIELDS = {'decoder_decision','calibration_symbols'}
+INTERNAL_CONFIG_FIELDS = {'decoder_decision','calibration_symbols','legacy_case_model'}
 CHANNEL_LABELS = {
     'known_flat': 'Plano',
     'known_multipath': 'Multitrayecto',
@@ -38,6 +37,8 @@ CHANNEL_LABELS = {
     'profile_epa': 'EPA · perfil publicado',
     'profile_eva': 'EVA · perfil publicado',
     'profile_eva_mobile': 'EVA · Doppler aproximado',
+    'reference_case_b': 'EVA publicado · caso B',
+    'reference_case_c': 'EPA publicado · caso C',
     'hidden_case_a': 'Desconocido · caso A',
     'hidden_case_b': 'Desconocido · caso B',
     'hidden_case_c': 'Desconocido · caso C',
@@ -48,13 +49,11 @@ CHANNEL_LABELS = {
 }
 PANEL_PROFILE_SETTINGS = {
     'profile_epa': {'symbol_period_ns': 250., 'doppler_hz': 0.},
-    'profile_eva': {'doppler_hz': 0.},
+    'profile_eva': {'symbol_period_ns': 500., 'doppler_hz': 0.},
+    'reference_case_b': {'doppler_hz': 0.},
+    'reference_case_c': {'doppler_hz': 0.},
     'profile_eva_mobile': {'symbol_period_ns': 500., 'doppler_hz': 70.},
 }
-CASE_B_CHANNELS = ('profile_eva','hidden_case_b')
-CASE_B_PERIODS_NS = (500.,250.,1000.)
-CASE_B_FEEDBACK_MS = .008
-CASE_B_WAIT_MS = .016
 st.set_page_config(page_title='Simulador de comunicaciones · TDI',layout='wide')
 st.html('''<style>
 [data-testid="stHeader"] {min-height:0!important;height:2.45rem!important;pointer-events:none;}
@@ -133,14 +132,9 @@ st.html('''<style>
 
 def set_defaults(config):
     values = config.to_dict()
-    if config.channel in CASE_B_CHANNELS:
-        values.update(feedback_symbols=LinkConfig.feedback_symbols,turnaround_symbols=LinkConfig.turnaround_symbols)
     st.session_state['defaults'] = values
     rate = round(1000/config.symbol_period_ns)
-    st.session_state['case_a_rate'] = rate if config.channel in CASE_A_CHANNELS and rate in CASE_A_RATES else 4
-    st.session_state['case_b_period_ns'] = (
-        config.symbol_period_ns if config.channel in CASE_B_CHANNELS and config.symbol_period_ns in CASE_B_PERIODS_NS
-        else CASE_B_PERIODS_NS[0])
+    st.session_state['case_rate'] = rate if rate in CASE_RATES else 4
     for field,value in values.items():
         if field in ('taps','offset'):
             value = json.dumps(value)
@@ -169,6 +163,8 @@ def load_selected(folder):
                 settings.update(equalizer='ls',decision_directed=False)
             settings['decoder_decision'] = 'hard'
         settings.update(PANEL_PROFILE_SETTINGS.get(settings['channel'], {}))
+        if settings['channel'] in CASE_OPERATING_CONDITIONS:
+            settings['legacy_case_model'] = False
         if settings != config.to_dict():
             config = LinkConfig.from_dict(settings)
             st.session_state['notice'] = ('warning','Se han adaptado los parámetros recuperados al panel del proyecto. '
@@ -247,7 +243,7 @@ def lane(title):
 
 with setup, st.container(key='panel_enlace'):
     cfg = dict(defaults)
-    case_a = st.session_state.get('cfg_channel',defaults['channel']) in CASE_A_CHANNELS
+    operating = CASE_OPERATING_CONDITIONS.get(st.session_state.get('cfg_channel',defaults['channel']))
     lane('Transmisor →')
     source_col, packet_col, compression_col, code_col, interleave_col, modulation_col, pilot_col = st.columns(
         [1.70, .83, 1.12, 1.27, .86, 1, 1], gap='small')
@@ -256,8 +252,8 @@ with setup, st.container(key='panel_enlace'):
         choices = ['Texto','Quijote de prueba','Imagen de ejemplo','Telemetría de ejemplo','Cargar imagen']
         if 'loaded_source' in st.session_state:
             choices.insert(0,SOURCE_FROM_TRIAL)
-        if case_a:
-            source_choice = 'Quijote de prueba'
+        if operating:
+            source_choice = operating[4]
             st.caption('Fuente',help=UI_HELP['source'])
             st.markdown(source_choice)
         else:
@@ -312,21 +308,20 @@ with setup, st.container(key='panel_enlace'):
     with scenario:
         cfg['channel'] = select('Escenario','channel',list(CHANNEL_LABELS))
     public_taps = cfg['channel'].startswith('known_')
-    case_b = cfg['channel'] in CASE_B_CHANNELS
     cfg['symbol_period_ns'] = LinkConfig.symbol_period_ns
     cfg.update(PANEL_PROFILE_SETTINGS.get(cfg['channel'], {}))
     with coeff:
         taps = st.text_input('Taps [I,Q]',json.dumps(defaults['taps']),key='cfg_taps',
                              help=FIELD_HELP['taps'],disabled=not public_taps)
     with off:
-        if case_a:
+        if operating:
             st.caption('Offset [I,Q]',help=FIELD_HELP['offset'])
             st.markdown('[0, 0]')
             offset = '[0, 0]'
         else:
             offset = st.text_input('Offset [I,Q]',json.dumps(defaults['offset']),key='cfg_offset',help=FIELD_HELP['offset'])
     with noise:
-        if case_a:
+        if operating:
             cfg['noise_enabled'] = True
             st.caption('Ruido',help=FIELD_HELP['noise_enabled'])
             st.markdown('Activado')
@@ -334,25 +329,21 @@ with setup, st.container(key='panel_enlace'):
             cfg['noise_enabled'] = st.checkbox('Añadir ruido',value=defaults['noise_enabled'],
                                                key='cfg_noise_enabled',help=FIELD_HELP['noise_enabled'])
     with snr:
-        if case_a:
-            cfg['esn0_db'] = CASE_A_ESN0_DB
+        if operating:
+            cfg['esn0_db'] = operating[1]
             st.caption('Es/N₀ efectivo',help=FIELD_HELP['esn0_db'])
             esn0 = st.empty()
         else:
             cfg['esn0_db'] = decimal('Es/N0 (dB)','esn0_db',-20.,80.,.5,disabled=not cfg['noise_enabled'])
     with propagation:
-        if case_a:
-            rate = st.selectbox('Velocidad de símbolo',CASE_A_RATES,index=CASE_A_RATES.index(4),
+        if operating:
+            rate = st.selectbox('Velocidad de símbolo',CASE_RATES,index=CASE_RATES.index(round(1000/operating[0])),
                                 format_func=lambda value:f'{value} Msímbolos/s',
-                                key='case_a_rate',help=FIELD_HELP['symbol_period_ns'])
+                                key='case_rate',help=FIELD_HELP['symbol_period_ns'])
             cfg['symbol_period_ns'] = 1000/rate
             effective = effective_esn0_db(LinkConfig(channel=cfg['channel'],esn0_db=cfg['esn0_db'],
                                                      symbol_period_ns=cfg['symbol_period_ns']))
             esn0.markdown(f'{effective:.2f} dB')
-        elif case_b:
-            cfg['symbol_period_ns'] = st.selectbox('Velocidad de símbolo',CASE_B_PERIODS_NS,
-                format_func=lambda period:f'{1000/period:g} Msímbolos/s · {period:g} ns',
-                key='case_b_period_ns',help=FIELD_HELP['symbol_period_ns'])
         else:
             st.caption('Velocidad de símbolo',help=FIELD_HELP['symbol_period_ns'])
             st.markdown(f"{1000/cfg['symbol_period_ns']:g} Msímbolos/s · {cfg['symbol_period_ns']:g} ns")
@@ -418,42 +409,33 @@ with setup, st.container(key='panel_enlace'):
         mode,retries,feedback,wait = st.columns([1.65,1,1,1],
                                                         vertical_alignment='bottom',gap='small')
         with mode:
-            if case_a:
+            if operating:
                 cfg['delivery_mode'] = 'reliable'
                 st.caption('Modo de entrega',help=FIELD_HELP['delivery_mode'])
                 st.markdown('CRC y retransmisiones')
             else:
                 cfg['delivery_mode'] = select('Modo de entrega','delivery_mode',['visualize','reliable'])
         arq = cfg['delivery_mode']=='reliable'
-        if case_b:
-            cfg['feedback_symbols'] = round(CASE_B_FEEDBACK_MS * 1e6 / cfg['symbol_period_ns'])
-            cfg['turnaround_symbols'] = round(CASE_B_WAIT_MS * 1e6 / cfg['symbol_period_ns'])
-        if case_a:
+        if operating:
             cfg['max_retransmissions'] = 3
-            cfg['feedback_symbols'] = round(CASE_A_ACK_NS / cfg['symbol_period_ns'])
-            cfg['turnaround_symbols'] = round(CASE_A_WAIT_NS / cfg['symbol_period_ns'])
+            cfg['feedback_symbols'] = round(operating[2] / cfg['symbol_period_ns'])
+            cfg['turnaround_symbols'] = round(operating[3] / cfg['symbol_period_ns'])
         with retries:
-            if case_a:
+            if operating:
                 st.caption('Reenvíos máx.',help=FIELD_HELP['max_retransmissions'])
                 st.markdown('3')
             else:
                 cfg['max_retransmissions'] = integer('Reenvíos máx.','max_retransmissions',0,10,disabled=not arq)
         with feedback:
-            if case_a:
+            if operating:
                 st.caption('ACK/NACK',help=FIELD_HELP['feedback_symbols'])
-                st.markdown(f'{CASE_A_ACK_NS/1e6:g} ms')
-            elif case_b:
-                st.caption('ACK/NACK',help=FIELD_HELP['feedback_symbols'])
-                st.markdown(f'{CASE_B_FEEDBACK_MS:g} ms' if arq else '—')
+                st.markdown(f'{operating[2]/1e6:g} ms')
             else:
                 cfg['feedback_symbols'] = integer('ACK/NACK (símbolos)','feedback_symbols',1,4096,disabled=not arq)
         with wait:
-            if case_a:
+            if operating:
                 st.caption('Espera',help=FIELD_HELP['turnaround_symbols'])
-                st.markdown(f'{CASE_A_WAIT_NS/1e6:g} ms')
-            elif case_b:
-                st.caption('Espera',help=FIELD_HELP['turnaround_symbols'])
-                st.markdown(f'{CASE_B_WAIT_MS:g} ms' if arq else '—')
+                st.markdown(f'{operating[3]/1e6:g} ms')
             else:
                 cfg['turnaround_symbols'] = integer('Espera (símbolos)','turnaround_symbols',0,4096,disabled=not arq)
 
@@ -670,7 +652,7 @@ def show_results(folder,controls):
                                       key=f'seed_{folder.name}',help=UI_HELP['result_seed'])
         seed = scope_choice if isinstance(scope_choice,int) else None
     with config.popover('Ver configuración'):
-        excluded_fields = INTERNAL_DECODER_FIELDS
+        excluded_fields = INTERNAL_CONFIG_FIELDS
         if cfg.channel.startswith('hidden'):
             excluded_fields = excluded_fields | {'taps','doppler_hz'}
         settings = {key:value for key,value in cfg.to_dict().items() if key not in excluded_fields}

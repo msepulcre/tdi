@@ -41,9 +41,10 @@ class LinkConfig:
     kalman_process_ratio: float = .00001
     decision_directed: bool = False
     dfe_feedback_length: int = 3
+    legacy_case_model: bool = False
 
     def validate(self):
-        for field in ('noise_enabled', 'decision_directed'):
+        for field in ('noise_enabled', 'decision_directed', 'legacy_case_model'):
             if type(getattr(self, field)) is not bool:
                 raise ValueError(f'{field} debe ser booleano')
         enums = {'compression':('none','huffman','arithmetic','lz77'),
@@ -51,7 +52,8 @@ class LinkConfig:
                  'modulation':('BPSK','QPSK','16-QAM'),
                  'channel':('known_flat','known_multipath','hidden_fixed','hidden_slow','hidden_switch',
                             'profile_epa','profile_eva','profile_eva_mobile','hidden_profile',
-                            'reference_case_a','hidden_case_a','hidden_case_b','hidden_case_c'),
+                            'reference_case_a','reference_case_b','reference_case_c',
+                            'hidden_case_a','hidden_case_b','hidden_case_c'),
                  'equalizer':('direct','ls','lms','nlms','dfe','zf','estimated_mmse','wiener_oracle'),
                  'channel_estimator':('ls','ridge','kalman'),
                  'delivery_mode':('visualize','reliable'),'decoder_decision':('hard','soft')}
@@ -132,10 +134,12 @@ class LinkConfig:
     @classmethod
     def from_saved_dict(cls, envelope):
         schema = envelope.get('schema')
-        if schema not in (1,2,3,4):
+        if schema not in (1,2,3,4,5):
             raise ValueError('Versión de experimento no admitida')
         settings = dict(envelope['config'])
         if schema < 4 and settings.get('channel')=='hidden_case_b':
             # El canal móvil de B usaba 500 ns, con independencia del valor guardado.
             settings['symbol_period_ns'] = 500.
+        if schema < 5 and settings.get('channel') in ('hidden_case_b','hidden_case_c'):
+            settings['legacy_case_model'] = True
         return cls.from_dict(settings)

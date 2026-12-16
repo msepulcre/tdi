@@ -14,12 +14,12 @@ FIELD_HELP = {
     'generators': 'Dos polinomios generadores binarios separados por coma, de igual longitud. La longitud fija la memoria del código y el número de estados de Viterbi. Cambiarlos exige justificar sus propiedades, no sólo que el programa los acepte.',
     'decision_depth': 'Profundidad de las decisiones de Viterbi, en pasos del trellis. Una profundidad corta puede degradar la recuperación; una mayor añade trabajo y terminación/relleno, contabilizado en la trama.',
     'channel': 'Plano y Multitrayecto usan los coeficientes que introduces. En los escenarios Desconocido, investigas el canal a partir de las medidas. En todos los diseños del proyecto el receptor usa pilotos para entrenarse.',
-    'esn0_db': 'Relación de energía por símbolo a ruido antes del canal. En A la referencia es 10 dB a 4 Msímbolos/s. A potencia transmitida fija, aumentar la velocidad reduce Es/N₀. El panel muestra su valor efectivo.',
+    'esn0_db': 'Relación de energía por símbolo a ruido antes del canal. En los casos A, B y C, aumentar la velocidad a potencia transmitida fija reduce Es/N₀. El panel muestra su valor efectivo.',
     'noise_enabled': 'Desactiva únicamente el ruido aditivo. La ISI, la variación del canal y los errores de ajuste siguen existiendo. Úsalo para verificar primero la cadena y la alineación.',
     'taps': 'Coeficientes complejos que usa el simulador para generar el canal en Plano y Multitrayecto. Se escriben como pares [I,Q]: [[1,0],[0.35,0.15]] representa 1 y 0.35+0.15j. Plano sólo usa el primero. El receptor se entrena con pilotos.',
     'offset': 'Desplazamiento complejo aditivo [I,Q] en recepción, estimado junto con el canal a partir de pilotos. No es un desfase de portadora ni una frecuencia CFO.',
     'seed': 'Reproduce la fuente aleatoria de canal, ruido y pilotos. Repetir exactamente fuente, configuración y versión reproduce el ensayo. En perfiles y escenarios Desconocido, cambiar la semilla puede cambiar también la realización del canal.',
-    'symbol_period_ns': 'En los dos canales de A puedes elegir de 1 a 5 Msímbolos/s. La velocidad cambia la rejilla de retardos y el Es/N₀ efectivo. En B se elige 1, 2 o 4 Msímbolos/s. En los demás escenarios la velocidad viene dada.',
+    'symbol_period_ns': 'En los escenarios de los casos A, B y C puedes elegir de 1 a 5 Msímbolos/s. La velocidad cambia la rejilla de retardos y el Es/N₀ efectivo.',
     'doppler_hz': 'El escenario fija el máximo de las frecuencias de giro por trayecto. EPA y EVA publicados mantienen las fases fijas (0 Hz). EVA con Doppler aproximado usa 70 Hz. En Desconocido · caso B, ajusta el entrenamiento para seguir la variación del canal.',
     'equalizer': 'LS ajusta el filtro con pilotos. ZF y MMSE usan el canal estimado. LMS puede actualizar sus pesos durante los datos. DFE ajusta dos filtros con pilotos y usa las decisiones anteriores para cancelar interferencia. Puede funcionar aunque R2 no obtenga una estimación.',
     'dfe_feedback_length': 'Número de símbolos anteriores que usa el filtro de realimentación del DFE. El filtro directo conserva la longitud M. Una realimentación más larga puede cancelar más ecos, pero requiere más pilotos y puede propagar errores.',
@@ -33,8 +33,8 @@ FIELD_HELP = {
     'step': 'Paso μ de LMS. Un valor grande adapta rápido, pero puede hacer oscilar o divergir el filtro. La estabilidad también depende de la potencia de entrada.',
     'delivery_mode': 'Visualizar hace un único envío y muestra datos dañados si son decodificables, incluso con CRC incorrecto. CRC/ARQ sólo entrega paquetes aceptados; los demás se repiten hasta el límite y después quedan borrados.',
     'max_retransmissions': 'Número máximo de reenvíos después del primero. Valor 3 permite hasta cuatro intentos. Sólo actúa en CRC/ARQ; cero mantiene validación CRC con un único intento. No garantiza recuperar toda la fuente.',
-    'feedback_symbols': 'Tiempo por cada ACK/NACK, incluso el último. En A y B está fijado en 0,004 y 0,008 ms, respectivamente. El retorno ideal sólo cuenta en modo CRC/ARQ.',
-    'turnaround_symbols': 'Espera por intento además del ACK/NACK. En A y B está fijada en 0,008 y 0,016 ms, respectivamente. Consume tiempo y avanza el canal variable. Sólo cuenta en CRC/ARQ.',
+    'feedback_symbols': 'Tiempo por cada ACK/NACK, incluso el último. Es de 0,004 ms en A y C y de 0,008 ms en B. El retorno ideal sólo cuenta en modo CRC/ARQ.',
+    'turnaround_symbols': 'Espera por intento además del ACK/NACK. Es de 0,008 ms en A, 0,016 ms en B y 0,512 ms en C. Consume tiempo y avanza el canal variable.',
 }
 
 UI_HELP = {

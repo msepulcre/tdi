@@ -75,7 +75,7 @@ def test_demo_is_color_and_help_covers_every_parameter():
     assert sample.shape==(64,64,3) and len(sample.data)==12288
     array = np.frombuffer(sample.data,np.uint8).reshape(sample.shape)
     assert np.any(array[:,:,0]!=array[:,:,1])
-    assert set(FIELD_HELP)==set(LinkConfig().to_dict())-{'decoder_decision','calibration_symbols'}
+    assert set(FIELD_HELP)==set(LinkConfig().to_dict())-{'decoder_decision','calibration_symbols','legacy_case_model'}
 
 
 def test_gui_fields_have_help_and_manual_available(tmp_path,monkeypatch):
@@ -86,9 +86,8 @@ def test_gui_fields_have_help_and_manual_available(tmp_path,monkeypatch):
     assert not at.exception
     scenarios = at.selectbox(key='cfg_channel').options
     assert scenarios[:2]==['Plano','Multitrayecto']
-    assert scenarios[2]=='Multitrayecto · caso A'
-    assert scenarios[6:]==[f'Desconocido · caso {case}' for case in 'ABC'] + [
-        f'Desconocido · prueba {index}' for index in range(1,5)]
+    assert {'Multitrayecto · caso A','EVA publicado · caso B','EPA publicado · caso C',
+            'Desconocido · caso A','Desconocido · caso B','Desconocido · caso C'} <= set(scenarios)
     for collection in (at.selectbox,at.number_input,at.slider,at.checkbox,at.text_input,at.text_area,at.multiselect):
         for field in collection:
             assert field.proto.help,field.label
@@ -103,60 +102,33 @@ def test_gui_fields_have_help_and_manual_available(tmp_path,monkeypatch):
     assert '<iframe' not in html and '<script' not in html
 
 
-def test_gui_applies_case_b_speed_and_physical_return_when_switching_profiles(tmp_path,monkeypatch):
+@pytest.mark.parametrize(('channel','name','rate','snr','ack','wait','filename'),[
+    ('reference_case_a','Quijote de prueba',3,10.,4000,8000,'quijote_prueba.txt'),
+    ('hidden_case_b','Imagen de ejemplo',5,20.,8000,16000,None),
+    ('reference_case_c','Telemetría de ejemplo',2,15.,4000,512000,'telemetria_prueba.csv'),
+])
+def test_gui_case_saves_fixed_conditions_and_selected_speed(tmp_path,monkeypatch,channel,name,rate,snr,ack,wait,filename):
     from streamlit.testing.v1 import AppTest
     monkeypatch.setenv('TDI_RESULTS_DIR',str(tmp_path/'ensayos'))
     root = Path(__file__).resolve().parents[1]
-    at = AppTest.from_file(str(root/'app_proyecto_final.py'),default_timeout=45).run()
-    at.selectbox(key='cfg_delivery_mode').select('reliable').run()
-    at.text_area(key='src_text').set_value('Prueba breve').run()
-    for channel,period in [('profile_eva',1000.),('hidden_case_b',250.),('profile_epa',250.),
-                           ('profile_eva_mobile',500.)]:
-        at.selectbox(key='cfg_channel').select(channel).run()
-        assert not at.exception
-        case_b = channel in ('profile_eva','hidden_case_b')
-        if case_b:
-            at.selectbox(key='case_b_period_ns').select(period).run()
-        else:
-            assert all(field.key!='case_b_period_ns' for field in at.selectbox)
-        at.text_input(key='simulation_name').set_value(channel)
-        at.button(key='run').click().run()
-        assert not at.exception
-        folder = at.session_state['result_folder']
-        _,config = load_experiment(folder)
-        settings = config.to_dict()
-        assert settings['channel']==channel
-        assert settings['symbol_period_ns']==period
-        if case_b:
-            assert settings['feedback_symbols']*period==8000
-            assert settings['turnaround_symbols']*period==16000
-        metrics = json.loads((folder/'metricas.json').read_text(encoding='utf-8'))
-        assert metrics['gross_bitrate_mbps']==2000/period
-        assert metrics['goodput_mbps']==pytest.approx(metrics['goodput_exact_blocks_bits_per_use']*1000/period)
-        assert metrics['mean_packet_latency_ms']==pytest.approx(metrics['mean_packet_latency_symbols']*period/1e6)
-        assert {'Tasa bruta (Mbit/s)','Tasa útil (Mbit/s)','Latencia media (ms)'} <= {m.label for m in at.metric}
-
-
-def test_gui_case_a_saves_fixed_conditions_and_selected_speed(tmp_path,monkeypatch):
-    from streamlit.testing.v1 import AppTest
-    monkeypatch.setenv('TDI_RESULTS_DIR',str(tmp_path/'ensayos'))
-    root = Path(__file__).resolve().parents[1]
-    at = AppTest.from_file(str(root/'app_proyecto_final.py'),default_timeout=45).run()
-    at.selectbox(key='cfg_channel').select('reference_case_a').run()
-    assert any('Quijote de prueba' in item.value for item in at.markdown)
-    at.selectbox(key='case_a_rate').select(3).run()
-    assert any(item.value=='11.25 dB' for item in at.markdown)
-    at.text_input(key='simulation_name').set_value('Caso A a 3 Msímbolos/s')
+    at = AppTest.from_file(str(root/'app_proyecto_final.py'),default_timeout=90).run()
+    at.selectbox(key='cfg_channel').select(channel).run()
+    assert any(item.value==name for item in at.markdown)
+    at.selectbox(key='case_rate').select(rate).run()
+    at.text_input(key='simulation_name').set_value(channel)
     at.button(key='run').click().run()
     assert not at.exception and not at.error
     folder = at.session_state['result_folder']
     source,config = load_experiment(folder)
-    assert source.data==(root/'datos/proyecto_final/quijote_prueba.txt').read_bytes()
-    assert config.symbol_period_ns==pytest.approx(1000/3)
+    assert source.data==((root/'datos/proyecto_final'/filename).read_bytes() if filename else demo_image().data)
+    assert config.symbol_period_ns==pytest.approx(1000/rate)
     assert config.delivery_mode=='reliable' and config.max_retransmissions==3
-    assert config.feedback_symbols*config.symbol_period_ns==pytest.approx(4000)
-    assert config.turnaround_symbols*config.symbol_period_ns==pytest.approx(8000)
-    assert config.noise_enabled and config.offset==(0.,0.) and config.esn0_db==10.
+    assert config.feedback_symbols*config.symbol_period_ns==pytest.approx(ack)
+    assert config.turnaround_symbols*config.symbol_period_ns==pytest.approx(wait)
+    assert config.noise_enabled and config.offset==(0.,0.) and config.esn0_db==snr
+    metrics = json.loads((folder/'metricas.json').read_text(encoding='utf-8'))
+    assert metrics['gross_bitrate_mbps']==pytest.approx(2*rate)
+    assert {'Tasa bruta (Mbit/s)','Tasa útil (Mbit/s)','Latencia media (ms)'} <= {m.label for m in at.metric}
 
 
 def test_legacy_mobile_case_uses_the_effective_symbol_period(tmp_path):

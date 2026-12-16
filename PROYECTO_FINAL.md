@@ -135,7 +135,7 @@ La entrada es el vector de símbolos transmitidos, incluidos pilotos y guardas. 
 | Coeficientes propios | Entre 1 y 16 coeficientes complejos como pares [I,Q] en Multitrayecto. Plano usa el primero. |
 | Desplazamiento | Valor complejo aditivo [I,Q]. Se estima a partir de pilotos; no representa un error de frecuencia de portadora. |
 | Ruido y E_s/N_0 | Ruido activable; relación entre -20 y 80 dB en el panel, definida antes del canal, no una SNR medida tras él. |
-| Velocidad de símbolo | En A se elige de 1 a 5 Msímbolos/s. En B, 1, 2 o 4. C usa 4 Msímbolos/s. El período define la rejilla de retardos. |
+| Velocidad de símbolo | En los tres casos se elige de 1 a 5 Msímbolos/s. El período define la rejilla de retardos. |
 | Doppler máximo | Fijado por el escenario. EPA y EVA publicados tienen fases fijas (0 Hz), la variante EVA móvil usa 70 Hz y **Desconocido · caso B** tiene una variación preconfigurada. |
 
 En **Desconocido · caso B**, estudiad la variación del canal cambiando
@@ -224,8 +224,8 @@ El retorno se modela ideal, sin errores ni pérdidas. Su duración y espera se c
 |---|---|
 | Modo | Visualizar errores: un intento, sin retorno, mostrando contenido decodificable. CRC y retransmisiones: sólo entrega paquetes aceptados y repite los demás hasta el límite. |
 | Retransmisiones | De 0 a 10 reenvíos después del primero. El valor 3 permite hasta cuatro intentos; los casos pueden restringir este rango. |
-| Confirmación | Fijada en 0,004 ms en A y 0,008 ms en B. En C se introduce en períodos de símbolo. |
-| Espera | Fijada en 0,008 ms en A y 0,016 ms en B. En C se introduce en períodos de símbolo. |
+| Confirmación | Fijada en 0,004 ms en A y C y en 0,008 ms en B. |
+| Espera | Fijada en 0,008 ms en A, 0,016 ms en B y 0,512 ms en C. |
 
 ### Control de la simulación
 La semilla es un entero entre 0 y 2^32-1 que determina ruido, pilotos, secuencia de aleatorización y, cuando corresponde, realización del canal. Debe conservarse con la fuente y la configuración.
@@ -499,7 +499,7 @@ python -m experiments.proyecto_final --demo text --delivery-mode reliable --max-
 
 Los cuatro argumentos de entrega sobrescriben únicamente esos campos si se
 proporcionan junto con un experimento cargado o un JSON. Las exportaciones nuevas
-usan esquema 4. Se siguen cargando los ensayos de esquemas 1, 2 y 3: los campos ausentes
+usan esquema 5. Se siguen cargando los ensayos de esquemas 1 a 4: los campos ausentes
 se completan con el modo de visualización y sus valores predeterminados.
 Para reproducir exactamente una versión antigua, usar su instantánea de código.
 
@@ -584,17 +584,13 @@ imágenes de inspección en un canal desconocido y telemetría con retorno retar
 Las especificaciones se indican en el guion y se resumen en
 `GUIA_ALUMNADO_PROYECTO.md`. Se emplean modelos equivalentes de banda base.
 
-En A se diseña por separado para **Multitrayecto · caso A** y **Desconocido · caso A**.
+En cada caso se diseña por separado para los dos escenarios que llevan su nombre.
 El panel fija la fuente, el retorno, el máximo de reenvíos y la referencia de
-10 dB a 4 Msímbolos/s. Se conserva la potencia transmitida al variar la velocidad,
-por lo que el Es/N₀ efectivo cambia junto con la rejilla de retardos. Entre las
-alternativas que cumplen se prefiere la menor velocidad; a igualdad de velocidad,
-la menor latencia media por paquete.
-
-En B y C, empezad en **EVA** o **EPA**, respectivamente. Probad el diseño en
-el canal desconocido correspondiente y ajustadlo según indique el guion.
-Los límites se aplican a la configuración final de cada canal. Comprobadlos
-con las semillas de validación en **Medias y dispersión entre semillas**.
+ruido. Se conserva la potencia transmitida al variar la velocidad, por lo que
+cambian el Es/N₀ efectivo y la rejilla de retardos. Entre las alternativas
+probadas que cumplen se prefiere la menor velocidad. A igualdad de velocidad,
+preferid la menor latencia media por paquete. Comprobad los límites con las
+semillas de validación en **Medias y dispersión entre semillas**.
 Las fuentes comunes se conservan en `datos/proyecto_final/`.
 
 ## Ejemplo de duración y tasa útil
