@@ -15,6 +15,7 @@ colaboradores. Todos clonan ese mismo repositorio y seleccionan
 
 En Windows, haced doble clic en `Abrir_simulador.cmd` desde la carpeta del
 repositorio. El script prepara `.venv` si hace falta y abre el simulador.
+En macOS, el archivo equivalente es `Abrir_simulador.command`.
 Para el arranque manual, seguid las instrucciones del [README](README.md#preparación-manual).
 Después de iniciar Streamlit, se abre un navegador web y se introduce
 `http://127.0.0.1:8501/` en la barra de direcciones. La consola mantiene la
@@ -47,6 +48,11 @@ Elige su nombre en **Resultados** para consultar la reconstrucción, las
 métricas y las gráficas. En **Simulaciones realizadas** puedes abrir, descargar
 o eliminar simulaciones guardadas. El signo **?** explica cada campo y
 **Guía** muestra el manual completo.
+
+Para consultar una simulación fuera del panel, abrid el archivo
+`resultados.html` de su carpeta. Contiene las mismas gráficas, métricas,
+reconstrucción y enlaces a los CSV. En una serie podéis abrir cada semilla
+desde el resumen. Conservad la carpeta completa para que funcionen los enlaces.
 
 ## Métricas
 

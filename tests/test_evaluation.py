@@ -104,7 +104,7 @@ def test_gui_saves_named_simulations_and_opens_results(tmp_path,monkeypatch):
     monkeypatch.setenv('TDI_RESULTS_DIR',str(base))
     app = Path(__file__).resolve().parents[1]/'app_proyecto_final.py'
     at = AppTest.from_file(str(app),default_timeout=45).run()
-    at.text_area(key='src_text').set_value('Prueba breve')
+    at.text_area(key='src_text').set_value('Prueba breve <b>literal</b>')
     at.number_input(key='cfg_seed').set_value(101)
     at.text_input(key='simulation_name').set_value('Primera simulación')
     at.button(key='run').click().run()
@@ -115,6 +115,9 @@ def test_gui_saves_named_simulations_and_opens_results(tmp_path,monkeypatch):
     assert not (first/'evaluacion.json').exists()
     assert json.loads((first/'configuracion.json').read_text(encoding='utf-8'))['config']['seed']==101
     assert json.loads((first/'configuracion.json').read_text(encoding='utf-8'))['config']['decoder_decision']=='hard'
+    html = (first/'resultados.html').read_text(encoding='utf-8')
+    assert 'Prueba breve &lt;b&gt;literal&lt;/b&gt;' in html
+    assert 'href="metricas.csv"' in html and 'src="constelacion.png"' in html
     for stem in ('amplitud','ber_etapas','per_intentos'):
         assert (first/f'{stem}.png').read_bytes().startswith(b'\x89PNG')
         assert (first/f'{stem}.pdf').read_bytes().startswith(b'%PDF')
@@ -134,6 +137,11 @@ def test_gui_saves_named_simulations_and_opens_results(tmp_path,monkeypatch):
     assert report['config']['modulation']=='BPSK'
     second, = (saved/'repeticiones').iterdir()
     assert json.loads((second/'configuracion.json').read_text(encoding='utf-8'))['config']['seed']==102
+    html = (saved/'resultados.html').read_text(encoding='utf-8')
+    assert 'Todas las semillas (2)' in html and 'src="ber_semillas.png"' in html
+    assert f'href="{second.relative_to(saved).as_posix()}/resultados.html"' in html
+    assert 'Semilla 102' in (second/'resultados.html').read_text(encoding='utf-8')
+    assert not list(saved.rglob('*.py'))
     metric = {m.label:m.value for m in at.metric}
     assert metric['Reconstrucción exacta'].endswith(' de 2')
     assert all(m.proto.show_border for m in at.metric)

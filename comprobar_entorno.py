@@ -6,10 +6,11 @@ import joblib
 import numpy
 import pytest
 import scipy
-import sk_dsp_comm
+from sk_dsp_comm.fec_block import FECHamming
+from sk_dsp_comm.fec_conv import FECConv
 import PIL
 import streamlit
-import reedsolo
+from reedsolo import RSCodec
 
 
 def main() -> None:
@@ -20,7 +21,7 @@ def main() -> None:
     print(f"Matplotlib {matplotlib.__version__}")
     print(f"SciPy {scipy.__version__}")
     print("scikit-dsp-comm disponible")
-    print("reedsolo disponible" if hasattr(reedsolo, "RSCodec") else "No se encontró RSCodec")
+    print("reedsolo disponible")
     print(f"Pillow {PIL.__version__}")
     print(f"Streamlit {streamlit.__version__}")
     print(f"pytest {pytest.__version__}")

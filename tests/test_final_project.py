@@ -192,7 +192,11 @@ def test_image_export_reload_and_no_overwrite(tmp_path):
     assert len(list_experiments(tmp_path))==2
     assert (first/'imagen.pdf').exists()
     assert (first/'constelacion.csv').exists()
-    assert (first/'codigo/tdi/final_project/simulation.py').exists()
+    assert not (first/'codigo').exists()
+    assert not list(first.rglob('*.py'))
+    assert 'git_commit' in json.loads((first/'entorno.json').read_text(encoding='utf-8'))
+    html = (first/'resultados.html').read_text(encoding='utf-8')
+    assert all(f'src="{name}.png"' in html for name in ('original','recibida','imagen','amplitud'))
     assert json.loads((first/'metricas.json').read_text(encoding='utf-8'))['exact_reconstruction']
     (first/'fuente.bin').write_bytes(b'changed')
     with pytest.raises(ValueError,match='huella'):

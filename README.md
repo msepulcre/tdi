@@ -17,6 +17,12 @@ si hacen falta. Después abre el simulador en el navegador. Si falta Python 3.12
 instálalo desde el enlace de abajo, marca **Add Python to PATH** y vuelve a
 abrir el archivo. Mantén abierta la ventana de comandos mientras usas el panel.
 
+En macOS, abre [Abrir_simulador.command](Abrir_simulador.command) con doble clic
+desde Finder. Necesita Python 3.12 y crea o reutiliza el entorno `.venv`. Si
+faltan paquetes, instala la lista completa, incluidos `reedsolo` y
+`scikit-dsp-comm`, usando el mismo Python con el que abre el simulador.
+También se puede ejecutar desde Terminal con `sh Abrir_simulador.command`.
+
 ## Preparación manual
 
 Instala [Python 3.12](https://www.python.org/downloads/release/python-31210/) y
@@ -71,6 +77,8 @@ python3.12 -m venv .venv
 
 La comprobación debe mostrar **Entorno TDI preparado**. Para ejecutar las
 pruebas del repositorio, usa el mismo intérprete con `-m pytest -q`.
+Si un entorno existente da un error de importación de `reedsolo` o
+`sk_dsp_comm`, vuelve a ejecutar los dos últimos comandos de tu sistema.
 
 ## Panel del proyecto final
 
@@ -92,6 +100,9 @@ En **Configuración del sistema**, elige los ajustes, escribe un nombre y pulsa
 **Simular**. Se guardan la configuración, los CSV y las gráficas de todas las
 repeticiones. Consulta la reconstrucción y las gráficas en **Resultados**.
 Abre, descarga o elimina simulaciones desde **Simulaciones realizadas**.
+También puedes abrir `resultados.html` con doble clic desde la carpeta de la
+simulación. La vista usa los PNG de esa carpeta e incluye las métricas y
+enlaces a los CSV. Para compartirla, copia la carpeta completa.
 
 El modo de entrega permite visualizar daños en un solo envío o usar CRC con
 retransmisiones limitadas. El retorno ACK/NACK se modela ideal, con duración y

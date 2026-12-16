@@ -26,9 +26,8 @@ def test_rgb_order_round_trip_and_complete_export(tmp_path):
     assert np.array_equal(np.asarray(Image.open(folder/'original.png')),pixels)
     assert np.array_equal(np.asarray(Image.open(folder/'recibida.png')),pixels)
     assert np.asarray(Image.open(folder/'bloques_perdidos.png')).shape==(2,2)
-    assert (folder/'codigo/docs/manual_proyecto_final.html').exists()
-    assert (folder/'codigo/docs/cadena_proyecto_final.svg').exists()
-    assert (folder/'codigo/datos/proyecto_final/telemetria_prueba.csv').exists()
+    assert not (folder/'codigo').exists()
+    assert 'src="recibida.png"' in (folder/'resultados.html').read_text(encoding='utf-8')
 
 
 def test_partial_rgb_pixel_is_marked_entirely_gray():
@@ -138,6 +137,8 @@ def test_gui_case_saves_fixed_conditions_and_selected_speed(tmp_path,monkeypatch
     assert metrics['gross_bitrate_mbps']==pytest.approx(2*rate)
     assert {'Tasa bruta (Mbit/s)','Tasa útil (Mbit/s)','Latencia media (ms)'} <= {m.label for m in at.metric}
     assert any(item.value=='Requisitos del caso' for item in at.subheader)
+    html = (folder/'resultados.html').read_text(encoding='utf-8')
+    assert 'Requisitos del caso' in html and 'condiciones de operación distintas' not in html
 
 
 def test_legacy_mobile_case_uses_the_effective_symbol_period(tmp_path):

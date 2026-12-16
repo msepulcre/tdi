@@ -22,6 +22,7 @@ from .config import LinkConfig
 from .sources import Source
 from .modulation import constellation
 from .diagnostic_plots import RUN_PLOTS,SERIES_PLOTS,save_run_plots,save_series_plots
+from .local_report import save_local_report
 from .result_views import aggregate_metrics,run_metrics,saved_runs
 
 
@@ -117,24 +118,7 @@ def figures(result):
     return output
 
 
-def code_provenance(root, destination):
-    package = root/'tdi'
-    files = list(package.rglob('*.py'))
-    files += [root/name for name in ('app_proyecto_final.py','experiments/proyecto_final.py',
-                                    'experiments/comparar_entrega.py','experiments/evaluar_diseno.py',
-                                    'experiments/generar_manual.py','docs/manual_proyecto_final.html',
-                                    'PROYECTO_FINAL.md','docs/cadena_proyecto_final.svg',
-                                    'docs/unidades_proyecto_final.svg','requirements-proyecto-final.txt',
-                                    'datos/proyecto_final/telemetria_prueba.csv',
-                                    'datos/proyecto_final/quijote_prueba.txt') if (root/name).exists()]
-    hashes = {}
-    for path in files:
-        relative = path.relative_to(root)
-        data = path.read_bytes()
-        hashes[relative.as_posix()] = hashlib.sha256(data).hexdigest()
-        target = destination/relative
-        target.parent.mkdir(parents=True,exist_ok=True)
-        target.write_bytes(data)
+def code_provenance(root):
     def git(*args):
         try:
             return subprocess.check_output(['git','-c',f'safe.directory={root.as_posix()}',
@@ -148,8 +132,7 @@ def code_provenance(root, destination):
         except PackageNotFoundError:
             packages[name] = None
     return {'python':platform.python_version(),'platform':platform.platform(),'packages':packages,
-            'git_commit':git('rev-parse','HEAD'),'working_tree_dirty':bool(git('status','--porcelain')),
-            'code_sha256':hashes}
+            'git_commit':git('rev-parse','HEAD'),'working_tree_dirty':bool(git('status','--porcelain'))}
 
 
 def save_experiment(result, base, label='ensayo', *, series=None):
@@ -193,23 +176,25 @@ def save_experiment(result, base, label='ensayo', *, series=None):
     metrics = run_metrics(staging)
     save_run_plots(staging,result.config.seed,metrics,result.constellation[:,1:3])
     root = Path(__file__).resolve().parents[2]
-    provenance = code_provenance(root,staging/'codigo')
+    provenance = code_provenance(root)
     write_json(staging/'entorno.json',provenance)
     (staging/'requirements-ejecucion.txt').write_text('\n'.join(f'{k}=={v}' for k,v in provenance['packages'].items() if v)+'\n',encoding='utf-8')
+    runs = {result.config.seed:(metrics,'.')}
     if series is not None:
         report, rows, results = series
         summary_rows = []
-        run_stats = {}
         for index, (row, run) in enumerate(zip(rows, results)):
             relative = '.'
             if index:
                 folder = save_experiment(run, staging/'repeticiones', f'semilla_{run.config.seed}')
                 relative = folder.relative_to(staging).as_posix()
-            run_stats[run.config.seed] = run_metrics(staging/relative) if index else metrics
+            runs[run.config.seed] = (run_metrics(staging/relative) if index else metrics,relative)
             summary_rows.append({**row, 'carpeta':relative})
         write_csv(staging/'ensayos.csv',summary_rows)
         write_json(staging/'evaluacion.json',report)
+        run_stats = {seed:stats for seed,(stats,_path) in runs.items()}
         save_series_plots(staging,run_stats,aggregate_metrics(list(run_stats.values()))['ber_after_fec'])
+    save_local_report(staging,label,result,metrics,runs)
     write_json(staging/'experimento.json',{'schema':5,'label':label,'saved_at':now.isoformat(),
          'runs':1 if series is None else len(series[2]),
          'status':'complete','scatter_note':'Hasta 10000 muestras iniciales; resto de métricas usa todos los datos.',

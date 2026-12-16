@@ -18,7 +18,10 @@ from tdi.final_project.reporting import (export_results_zip,save_experiment,load
 from tdi.final_project.evaluation import simulate_series
 from tdi.final_project.diagnostic_plots import save_run_plots,save_series_plots
 from tdi.final_project.help_text import FIELD_HELP,UI_HELP
-from tdi.final_project.result_views import aggregate_metrics,case_requirement_checks,run_metrics,saved_runs
+from tdi.final_project.result_views import (
+    CASE_CONDITIONS_NOTICE,RUN_PLOT_GROUPS,SERIES_PLOT_GROUP,aggregate_metrics,case_requirement_rows,
+    last_channel_estimate,run_metrics,saved_runs,seed_rows,seed_summary,transmission_metrics,
+)
 
 ROOT = Path(__file__).resolve().parent
 RESULTS = Path(os.environ.get('TDI_RESULTS_DIR', ROOT/'resultados/proyecto_final')).resolve()
@@ -524,47 +527,19 @@ def show_metrics(metrics, runs):
     if len(runs)>1:
         counts = f"BER sobre {metrics['bits_after_fec']:,} bits de trama · PER sobre {metrics['packets']:,} paquetes"
         st.caption(f"Conjunto de {len(runs)} semillas · "+counts.replace(',', ' '))
-        exact = f"{sum(run['exact_reconstruction'] for run in runs)} de {len(runs)}"
-    else:
-        exact = 'Sí' if metrics['exact_reconstruction'] else 'No'
-    labels = (
-        ('BER tras FEC',f"{metrics['ber_after_fec']:.3g}",'ber'),
-        ('Paquetes incorrectos',f"{100*metrics['packet_error_rate']:.1f} %",'per'),
-        ('Bits útiles',f"{metrics['useful_bits']:,}".replace(',', ' '),'useful_bits'),
-        ('Símbolos totales',f"{metrics['channel_uses']:,}".replace(',', ' '),'uses'),
-        ('Tasa bruta (Mbit/s)',f"{metrics['gross_bitrate_mbps']:.3f}",'gross_bitrate'),
-        ('Tasa útil (Mbit/s)',f"{metrics['goodput_mbps']:.3f}",'goodput'),
-        ('Retransmisiones',metrics['retransmissions'],'retries'),
-        ('Fallos de CRC',metrics['crc_failed_attempts'],'crc'),
-        ('Latencia media (ms)',f"{metrics['mean_packet_latency_ms']:.3f}",'latency'),
-        ('Transferencia media (ms)',f"{metrics['transfer_duration_ms']/len(runs):.3f}",'transfer_duration'),
-        ('Reconstrucción exacta',exact,'exact'),
-    )
     with st.grid(columns='auto',min_column_width=175,gap='small'):
-        for label,value,help_key in labels:
+        for label,value,help_key in transmission_metrics(metrics,runs):
             st.metric(label,value,help=UI_HELP[help_key],border=True)
 
 
 def show_case_requirements(config, runs):
-    checks = case_requirement_checks(config.channel,runs)
-    if not checks:
+    rows,comparable = case_requirement_rows(config,runs)
+    if not rows:
         return
     st.subheader('Requisitos del caso',anchor=False,help=UI_HELP['case_requirements'])
-    operating = CASE_OPERATING_CONDITIONS[config.channel]
-    source_bytes = {'Quijote de prueba':5056,'Imagen de ejemplo':12288,'Telemetría de ejemplo':1668}[operating[4]]
-    comparable = (not config.legacy_case_model and config.noise_enabled and config.esn0_db==operating[1]
-                  and config.offset==(0.,0.) and config.delivery_mode=='reliable' and config.max_retransmissions==3
-                  and np.isclose(config.feedback_symbols*config.symbol_period_ns,operating[2])
-                  and np.isclose(config.turnaround_symbols*config.symbol_period_ns,operating[3])
-                  and all(run['source_bytes']==source_bytes for run in runs))
     if not comparable:
-        st.caption('Esta simulación tiene condiciones de operación distintas de las vigentes. '
-                   'Volved a simular en el escenario del caso para comprobar los requisitos.')
-    st.dataframe([{
-        'Métrica':label,'Resultado':f'{value*scale:.4g} {unit}' if value is not None else 'Sin datos',
-        'Límite':f'{relation} {limit*scale:g} {unit}',
-        'Cumple':('Sí' if passed else 'No') if comparable and passed is not None else '—',
-    } for label,value,limit,relation,scale,unit,passed in checks],hide_index=True)
+        st.caption(CASE_CONDITIONS_NOTICE)
+    st.dataframe(rows,hide_index=True)
 
 
 def show_plot_row(folder, title, filenames, help_keys, widths):
@@ -577,22 +552,10 @@ def show_plot_row(folder, title, filenames, help_keys, widths):
 def show_series(folder,runs,metrics):
     save_series_plots(folder,runs,metrics['ber_after_fec'])
     st.caption('Para consultar constelaciones, entrenamiento o reconstrucción, elige una semilla.')
-    show_plot_row(folder,'BER, error de paquete y coste por semilla',
-                  ('ber_semillas','per_semillas','coste_semillas'),
-                  ('series_ber','packet_errors_plot','cost_plot'),[1,1,1])
+    show_plot_row(folder,*SERIES_PLOT_GROUP,[1,1,1])
 
     st.subheader('Desglose por semilla',anchor=False)
-    rows = [{'Semilla':seed,'Errores tras FEC':m['errors_after_fec'],'Bits tras FEC':m['bits_after_fec'],
-             'BER tras FEC':m['ber_after_fec'],'PER (%)':100*m['packet_error_rate'],
-             'PER primer intento (%)':100*m['first_attempt_packet_error_rate'] if 'first_attempt_packet_error_rate' in m else None,
-             'Bits de trama / fuente (%)':100*m['first_frame_bit_ratio'] if 'first_frame_bit_ratio' in m else None,
-             'Paquetes fuera de 2 ms o perdidos':m.get('late_or_lost_packets'),
-             'Bits útiles':m['useful_bits'],'Símbolos totales':m['channel_uses'],
-             'Tasa bruta (Mbit/s)':m['gross_bitrate_mbps'],
-             'Tasa útil (Mbit/s)':m['goodput_mbps'],
-             'Latencia media (ms)':m['mean_packet_latency_ms'],
-             'Transferencia (ms)':m['transfer_duration_ms'],
-             'Reconstrucción exacta':'Sí' if m['exact_reconstruction'] else 'No'} for seed,m in runs.items()]
+    rows = seed_rows(runs)
     st.dataframe(rows,hide_index=True,column_config={
         'BER tras FEC':st.column_config.NumberColumn(format='%.4g'),
         'PER (%)':st.column_config.NumberColumn(format='%.2f'),
@@ -606,15 +569,8 @@ def show_series(folder,runs,metrics):
     st.download_button('Descargar CSV por semilla',data.getvalue().encode('utf-8-sig'),
                        file_name='semillas.csv',mime='text/csv')
     with st.expander('Medias y dispersión entre semillas'):
-        summary = []
-        for label in ('BER tras FEC','PER (%)','Tasa bruta (Mbit/s)','Tasa útil (Mbit/s)',
-                      'Latencia media (ms)','Transferencia (ms)'):
-            values = np.array([row[label] for row in rows])
-            summary.append({'Métrica':label,'Media':f'{values.mean():.4g}',
-                            'Desviación típica':f'{values.std(ddof=1):.4g}',
-                            'Mínimo':f'{values.min():.4g}','Máximo':f'{values.max():.4g}'})
         st.caption('Cada semilla pesa lo mismo en estas medias. Las métricas conjuntas ponderan por su denominador.')
-        st.dataframe(summary,hide_index=True)
+        st.dataframe(seed_summary(rows),hide_index=True)
 
 
 def show_run(source,cfg,run_folder,seed,metrics):
@@ -634,13 +590,7 @@ def show_run(source,cfg,run_folder,seed,metrics):
     if metrics.get('diverged_chunks',0):
         st.warning('Hay entrenamientos divergentes. Revisa los parámetros del receptor.')
 
-    for title,filenames,help_keys in (
-        ('Constelación y distribución de amplitud',('constelacion','amplitud'),
-         ('constellation_plot','amplitude_plot')),
-        ('Errores y aprendizaje',('errores','ber_etapas'),('learning_plot','ber_by_stage')),
-        ('Entrega, coste y error de paquete',('entrega','per_intentos'),
-         ('delivery_plot','packet_errors_plot')),
-    ):
+    for title,filenames,help_keys in RUN_PLOT_GROUPS:
         if (run_folder/f'{filenames[0]}.png').is_file():
             show_plot_row(run_folder,title,filenames,help_keys,[2,1])
 
@@ -649,20 +599,9 @@ def show_run(source,cfg,run_folder,seed,metrics):
         st.image(str(run_folder/'imagen.png'),width='stretch')
 
     st.subheader('Canal estimado',anchor=False,help=UI_HELP['channel_plot'])
-    last = None
-    failed = 0
-    training = run_folder/'entrenamiento.csv'
-    if training.is_file():
-        with training.open(encoding='utf-8-sig',newline='') as stream:
-            for row in csv.DictReader(stream):
-                if row.get('channel_estimation_failed')=='True':
-                    failed += 1
-                else:
-                    last = row
+    taps,failed = last_channel_estimate(run_folder,cfg.channel_memory)
     if failed:
         st.caption(f'R2 no obtuvo una estimación en {failed} fragmento(s). El DFE siguió funcionando.')
-    taps = [{'Tap':i,'I':float(last[f'estimated_h{i}_i']),'Q':float(last[f'estimated_h{i}_q'])}
-            for i in range(cfg.channel_memory) if last and last.get(f'estimated_h{i}_i')]
     if taps:
         st.dataframe(taps,hide_index=True,width=520)
     else:

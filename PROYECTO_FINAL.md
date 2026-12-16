@@ -452,6 +452,7 @@ Cada guardado crea una carpeta nueva bajo `resultados/proyecto_final/`:
 
 | Archivo | Contenido |
 |---|---|
+| `resultados.html` | Vista local de las métricas, la reconstrucción y las gráficas, con enlaces a los CSV y a las semillas de una serie |
 | `configuracion.json` | Todos los parámetros de la ejecución |
 | `canal.json` | Perfil publicado y discretización, o indicación de que el escenario se caracteriza mediante pilotos |
 | `fuente.json`, `fuente.bin` | Metadatos, dimensiones, SHA256 y fuente exacta |
@@ -467,11 +468,13 @@ Cada guardado crea una carpeta nueva bajo `resultados/proyecto_final/`:
 | `entrega.png`, `entrega.pdf` | Intentos por paquete y coste de datos/pilotos/guardas/retorno/espera |
 | `amplitud.*`, `ber_etapas.*`, `per_intentos.*` | Distribución de amplitud, BER antes y después de FEC y error de paquete antes y después de retransmitir |
 | `ber_semillas.*`, `per_semillas.*`, `coste_semillas.*` | Figuras de la serie por semilla, en la carpeta principal de la simulación |
-| `codigo/`, `entorno.json` | Instantánea del código, hashes, commit y versiones |
+| `entorno.json` | Commit de Git, estado del repositorio y versiones del entorno |
 | `experimento.json` | Estado completo, fecha, etiqueta y supuestos |
 
 Las carpetas `.pendiente_*` identifican guardados interrumpidos y no aparecen
 en el historial. La carpeta local conserva todos los archivos de la simulación.
+Podéis abrir `resultados.html` con doble clic en el navegador. Si movéis la
+vista, conservad toda la carpeta para que se encuentren las figuras y los CSV.
 El ZIP del panel es una exportación opcional de figuras y configuración.
 `TDI_RESULTS_DIR` permite cambiar el directorio del historial antes de arrancar
 la aplicación.
@@ -487,8 +490,9 @@ python -m experiments.proyecto_final --load-experiment CARPETA_DEL_ENSAYO --labe
 
 También se admite `--config archivo.json`, `--text archivo.txt`, `--image archivo.png`
 y `--output carpeta`. `--config` acepta el JSON exportado o directamente los
-campos de configuración. Fuera del GUI puede usarse la instantánea de `codigo/`
-con las versiones indicadas en el ensayo para conservar el comportamiento antiguo.
+campos de configuración. Para repetir una simulación de otra versión, consultad
+el commit y las versiones de las dependencias en `entorno.json`. Si se cambió
+el código de la plantilla, guardad esos cambios en un commit antes de simular.
 
 Ejemplo de entrega con hasta tres retransmisiones por paquete:
 
@@ -500,7 +504,6 @@ Los cuatro argumentos de entrega sobrescriben únicamente esos campos si se
 proporcionan junto con un experimento cargado o un JSON. Las exportaciones nuevas
 usan esquema 5. Se siguen cargando los ensayos de esquemas 1 a 4: los campos ausentes
 se completan con el modo de visualización y sus valores predeterminados.
-Para reproducir exactamente una versión antigua, usar su instantánea de código.
 
 Para un ejemplo comparativo reproducible con tres semillas:
 

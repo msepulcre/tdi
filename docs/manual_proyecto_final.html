@@ -263,6 +263,7 @@ Este documento amplía esas ayudas. Los valores iniciales sirven para explorar.<
 <div class="table"><table>
 <caption>Tabla 10. Resultados y reproducción</caption>
 <tr><th>Archivo</th><th>Contenido</th></tr>
+<tr><td><code>resultados.html</code></td><td>Vista local de las métricas, la reconstrucción y las gráficas, con enlaces a los CSV y a las semillas de una serie</td></tr>
 <tr><td><code>configuracion.json</code></td><td>Todos los parámetros de la ejecución</td></tr>
 <tr><td><code>canal.json</code></td><td>Perfil publicado y discretización, o indicación de que el escenario se caracteriza mediante pilotos</td></tr>
 <tr><td><code>fuente.json</code>, <code>fuente.bin</code></td><td>Metadatos, dimensiones, SHA256 y fuente exacta</td></tr>
@@ -278,25 +279,25 @@ Este documento amplía esas ayudas. Los valores iniciales sirven para explorar.<
 <tr><td><code>entrega.png</code>, <code>entrega.pdf</code></td><td>Intentos por paquete y coste de datos/pilotos/guardas/retorno/espera</td></tr>
 <tr><td><code>amplitud.*</code>, <code>ber_etapas.*</code>, <code>per_intentos.*</code></td><td>Distribución de amplitud, BER antes y después de FEC y error de paquete antes y después de retransmitir</td></tr>
 <tr><td><code>ber_semillas.*</code>, <code>per_semillas.*</code>, <code>coste_semillas.*</code></td><td>Figuras de la serie por semilla, en la carpeta principal de la simulación</td></tr>
-<tr><td><code>codigo/</code>, <code>entorno.json</code></td><td>Instantánea del código, hashes, commit y versiones</td></tr>
+<tr><td><code>entorno.json</code></td><td>Commit de Git, estado del repositorio y versiones del entorno</td></tr>
 <tr><td><code>experimento.json</code></td><td>Estado completo, fecha, etiqueta y supuestos</td></tr>
 </table></div>
-<p>Las carpetas <code>.pendiente_*</code> identifican guardados interrumpidos y no aparecen en el historial. La carpeta local conserva todos los archivos de la simulación. El ZIP del panel es una exportación opcional de figuras y configuración. <code>TDI_RESULTS_DIR</code> permite cambiar el directorio del historial antes de arrancar la aplicación.</p>
+<p>Las carpetas <code>.pendiente_*</code> identifican guardados interrumpidos y no aparecen en el historial. La carpeta local conserva todos los archivos de la simulación. Podéis abrir <code>resultados.html</code> con doble clic en el navegador. Si movéis la vista, conservad toda la carpeta para que se encuentren las figuras y los CSV. El ZIP del panel es una exportación opcional de figuras y configuración. <code>TDI_RESULTS_DIR</code> permite cambiar el directorio del historial antes de arrancar la aplicación.</p>
 <p>Desde <strong>Simulaciones realizadas</strong> se puede cargar la fuente y la configuración para volver a simular con los escenarios del panel. Para los canales archivados se pueden consultar los resultados y exportar el JSON. Para repetir desde consola:</p>
 <pre><code>python -m experiments.proyecto_final --load-experiment CARPETA_DEL_ENSAYO --label repeticion</code></pre>
-<p>También se admite <code>--config archivo.json</code>, <code>--text archivo.txt</code>, <code>--image archivo.png</code> y <code>--output carpeta</code>. <code>--config</code> acepta el JSON exportado o directamente los campos de configuración. Fuera del GUI puede usarse la instantánea de <code>codigo/</code> con las versiones indicadas en el ensayo para conservar el comportamiento antiguo.</p>
+<p>También se admite <code>--config archivo.json</code>, <code>--text archivo.txt</code>, <code>--image archivo.png</code> y <code>--output carpeta</code>. <code>--config</code> acepta el JSON exportado o directamente los campos de configuración. Para repetir una simulación de otra versión, consultad el commit y las versiones de las dependencias en <code>entorno.json</code>. Si se cambió el código de la plantilla, guardad esos cambios en un commit antes de simular.</p>
 <p>Ejemplo de entrega con hasta tres retransmisiones por paquete:</p>
 <pre><code>python -m experiments.proyecto_final --demo text --delivery-mode reliable --max-retransmissions 3 --feedback-symbols 16 --turnaround-symbols 32 --label arq</code></pre>
-<p>Los cuatro argumentos de entrega sobrescriben únicamente esos campos si se proporcionan junto con un experimento cargado o un JSON. Las exportaciones nuevas usan esquema 5. Se siguen cargando los ensayos de esquemas 1 a 4: los campos ausentes se completan con el modo de visualización y sus valores predeterminados. Para reproducir exactamente una versión antigua, usar su instantánea de código.</p>
+<p>Los cuatro argumentos de entrega sobrescriben únicamente esos campos si se proporcionan junto con un experimento cargado o un JSON. Las exportaciones nuevas usan esquema 5. Se siguen cargando los ensayos de esquemas 1 a 4: los campos ausentes se completan con el modo de visualización y sus valores predeterminados.</p>
 <p>Para un ejemplo comparativo reproducible con tres semillas:</p>
 <pre><code>python -m experiments.comparar_entrega --trials 3 --esn0-db 7 --demo text</code></pre>
 <p>Guarda los ensayos individuales en el historial y un resumen CSV/PNG/PDF bajo <code>resultados/proyecto_final/comparaciones/</code>. Compara visualización y ARQ con 0, 1 y 3 retransmisiones. Utiliza un enlace plano, QPSK y Hamming. Las medias son descriptivas; deben repetirse en otros canales y condiciones antes de generalizar.</p>
-<h2 id="sec-264">Gestión de simulaciones</h2>
+<h2 id="sec-265">Gestión de simulaciones</h2>
 <p>Con semilla inicial 101 y tres repeticiones, <strong>Simular</strong> usa 101, 102 y 103. En <strong>Resultados</strong> se puede descargar el desglose por semilla como CSV y consultar las medias y la dispersión de la BER, la PER, la tasa útil y la latencia. La BER conjunta divide los errores acumulados entre todos los bits comparados. La media por semilla asigna el mismo peso a cada repetición. Contrastad las medidas con los objetivos de vuestro caso.</p>
 <p>Cada clic en <strong>Simular</strong> guarda una simulación con el nombre indicado. Las carpetas de versiones anteriores pueden aparecer como «Repetición de una serie anterior». En <strong>Simulaciones realizadas</strong>, <strong>Eliminar seleccionadas</strong> mueve las filas marcadas a la carpeta <code>.papelera</code> dentro del directorio de resultados. <strong>Deshacer eliminación</strong> restaura el último conjunto eliminado.</p>
 <p>La herramienta de línea de comandos guarda cada ejecución y el resumen en <code>resultados/proyecto_final/evaluaciones/</code>.</p>
 <pre><code>python -m experiments.evaluar_diseno CARPETA_DEL_ENSAYO --trials 3 --packet-error-max 0.1 --goodput-min 0.1 --latency-max 10000</code></pre>
-<h2 id="sec-269">Interpretación de métricas</h2>
+<h2 id="sec-270">Interpretación de métricas</h2>
 <ul>
 <li>BER antes/después de FEC: bits incorrectos y total comparado en el evaluador, acumulados sobre <strong>todos los intentos</strong>, incluidos los fallidos.</li>
 <li>Error de paquete: bloque original no entregado exactamente al acabar. Leer junto con <code>first_attempt_packet_error_rate</code>, que mide el resultado inicial.</li>
@@ -312,11 +313,11 @@ Este documento amplía esas ayudas. Los valores iniciales sirven para explorar.<
 <p>El enlace directo incluye datos, pilotos y guardas de todos los intentos. El goodput divide por ese total completo y cuenta cada bloque útil sólo una vez. <code>paquetes.csv</code> agrega errores/costes de sus intentos, pero conserva un único resultado final. <code>intentos.csv</code> permite inspeccionar cada NACK y su reenvío.</p>
 <p>Por compatibilidad se conservan <code>bytes_decodificables.npy</code>, <code>source_ber_on_decodable_blocks</code> e <code>image_mse_on_decodable_pixels</code>. Son alias de la máscara/métricas de <strong>entrega</strong>; en ARQ un bloque decodificable pero rechazado por CRC no forma parte del denominador. Los nombres nuevos son <code>source_ber_on_delivered_blocks</code> e <code>image_mse_on_delivered_pixels</code>.</p>
 <p>Cero errores observados no demuestra probabilidad de error nula. Los CSV conservan los recuentos para justificar la muestra y repetir con otras semillas.</p>
-<h2 id="sec-285">Casos de estudio y evaluación experimental</h2>
+<h2 id="sec-286">Casos de estudio y evaluación experimental</h2>
 <p>El guion establece tres casos: distribución de textos por radio, imágenes de inspección en un canal desconocido y telemetría con retorno retardado. Las especificaciones se indican en el guion y se resumen en <code>GUIA_ALUMNADO_PROYECTO.md</code>. Se emplean modelos equivalentes de banda base.</p>
 <p>En cada caso se diseña por separado para los dos escenarios que llevan su nombre. El panel fija la fuente, el retorno, el máximo de reenvíos y la referencia de ruido. Se conserva la potencia transmitida al variar la velocidad, por lo que cambian el Es/N₀ efectivo y la rejilla de retardos. Entre las alternativas probadas que cumplen se prefiere la menor velocidad. A igualdad de velocidad, preferid la menor latencia media por paquete. Comprobad los límites con las semillas de validación en <strong>Requisitos del caso</strong>.</p>
 <p>A utiliza un Es/N₀ de referencia de 10 dB en ambos canales a 4 Msímbolos/s. El presupuesto es un máximo del 85 % de bits de trama antes de FEC respecto al archivo. B utiliza 14 dB en EVA y 19 dB en el canal desconocido a 2 Msímbolos/s, con una PER media al primer intento de hasta el 7 %. C utiliza 15 dB en EPA y 13 dB en el canal desconocido a 4 Msímbolos/s. Todos los paquetes de la validación de C deben entregarse en 2 ms como máximo, incluido el retorno. Las fuentes comunes se conservan en <code>datos/proyecto_final/</code>.</p>
-<h2 id="sec-289">Ejemplo de duración y tasa útil</h2>
+<h2 id="sec-290">Ejemplo de duración y tasa útil</h2>
 <p>Se transmite <code>quijote_prueba.txt</code>, de 5056 bytes: 39 paquetes de 128 bytes y uno de 64, porque 5056 = 39 × 128 + 64. Se usa sin compresión, Hamming (7,4), QPSK, canal plano h=1, desplazamiento cero, ruido desactivado, modelo de un tap, LS M=7, D=0, 160 pilotos e intervalo 256; entrega Visualizar y semilla 101.</p>
 <p>Cada paquete completo añade 13 bytes de cabecera y 4 de CRC: 128 + 13 + 4 = 145 bytes, es decir, 1160 bits. Hamming forma 1160 / 4 = 290 palabras de 7 bits: 2030 bits codificados. QPSK necesita 2030 / 2 = 1015 símbolos por paquete completo.</p>
 <p>El paquete final tiene 64 + 13 + 4 = 81 bytes, 648 bits. Hamming produce (648 / 4) × 7 = 1134 bits codificados y QPSK 1134 / 2 = 567 símbolos. Por eso el número total de símbolos de las tramas es 39 × 1015 + 567 = 40152. No se requiere relleno adicional en esas divisiones.</p>

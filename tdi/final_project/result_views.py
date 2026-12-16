@@ -1,8 +1,103 @@
 """Métricas para consultar simulaciones guardadas, incluidas las series antiguas."""
 import csv
 import json
+from math import isclose
+from statistics import mean, stdev
+from .channel import CASE_OPERATING_CONDITIONS
 from .config import LinkConfig
 from .modulation import constellation
+
+
+RUN_PLOT_GROUPS = (
+    ('Constelación y distribución de amplitud',('constelacion','amplitud'),
+     ('constellation_plot','amplitude_plot')),
+    ('Errores y aprendizaje',('errores','ber_etapas'),('learning_plot','ber_by_stage')),
+    ('Entrega, coste y error de paquete',('entrega','per_intentos'),
+     ('delivery_plot','packet_errors_plot')),
+)
+SERIES_PLOT_GROUP = (
+    'BER, error de paquete y coste por semilla',('ber_semillas','per_semillas','coste_semillas'),
+    ('series_ber','packet_errors_plot','cost_plot'),
+)
+CASE_CONDITIONS_NOTICE = ('Esta simulación tiene condiciones de operación distintas de las vigentes. '
+                          'Volved a simular en el escenario del caso para comprobar los requisitos.')
+
+
+def transmission_metrics(metrics, runs):
+    exact = ('Sí' if metrics['exact_reconstruction'] else 'No') if len(runs)==1 else (
+        f"{sum(run['exact_reconstruction'] for run in runs)} de {len(runs)}")
+    return (
+        ('BER tras FEC',f"{metrics['ber_after_fec']:.3g}",'ber'),
+        ('Paquetes incorrectos',f"{100*metrics['packet_error_rate']:.1f} %",'per'),
+        ('Bits útiles',f"{metrics['useful_bits']:,}".replace(',', ' '),'useful_bits'),
+        ('Símbolos totales',f"{metrics['channel_uses']:,}".replace(',', ' '),'uses'),
+        ('Tasa bruta (Mbit/s)',f"{metrics['gross_bitrate_mbps']:.3f}",'gross_bitrate'),
+        ('Tasa útil (Mbit/s)',f"{metrics['goodput_mbps']:.3f}",'goodput'),
+        ('Retransmisiones',metrics['retransmissions'],'retries'),
+        ('Fallos de CRC',metrics['crc_failed_attempts'],'crc'),
+        ('Latencia media (ms)',f"{metrics['mean_packet_latency_ms']:.3f}",'latency'),
+        ('Transferencia media (ms)',f"{metrics['transfer_duration_ms']/len(runs):.3f}",'transfer_duration'),
+        ('Reconstrucción exacta',exact,'exact'),
+    )
+
+
+def seed_rows(runs):
+    return [{
+        'Semilla':seed,'Errores tras FEC':m['errors_after_fec'],'Bits tras FEC':m['bits_after_fec'],
+        'BER tras FEC':m['ber_after_fec'],'PER (%)':100*m['packet_error_rate'],
+        'PER primer intento (%)':100*m['first_attempt_packet_error_rate'] if 'first_attempt_packet_error_rate' in m else None,
+        'Bits de trama / fuente (%)':100*m['first_frame_bit_ratio'] if 'first_frame_bit_ratio' in m else None,
+        'Paquetes fuera de 2 ms o perdidos':m.get('late_or_lost_packets'),
+        'Bits útiles':m['useful_bits'],'Símbolos totales':m['channel_uses'],
+        'Tasa bruta (Mbit/s)':m['gross_bitrate_mbps'],'Tasa útil (Mbit/s)':m['goodput_mbps'],
+        'Latencia media (ms)':m['mean_packet_latency_ms'],'Transferencia (ms)':m['transfer_duration_ms'],
+        'Reconstrucción exacta':'Sí' if m['exact_reconstruction'] else 'No',
+    } for seed,m in runs.items()]
+
+
+def seed_summary(rows):
+    summary = []
+    for label in ('BER tras FEC','PER (%)','Tasa bruta (Mbit/s)','Tasa útil (Mbit/s)',
+                  'Latencia media (ms)','Transferencia (ms)'):
+        values = [row[label] for row in rows]
+        summary.append({'Métrica':label,'Media':f'{mean(values):.4g}',
+                        'Desviación típica':f'{stdev(values):.4g}',
+                        'Mínimo':f'{min(values):.4g}','Máximo':f'{max(values):.4g}'})
+    return summary
+
+
+def case_requirement_rows(config, runs):
+    checks = case_requirement_checks(config.channel,runs)
+    if not checks:
+        return [],True
+    operating = CASE_OPERATING_CONDITIONS[config.channel]
+    source_bytes = {'Quijote de prueba':5056,'Imagen de ejemplo':12288,'Telemetría de ejemplo':1668}[operating[4]]
+    comparable = (not config.legacy_case_model and config.noise_enabled and config.esn0_db==operating[1]
+                  and config.offset==(0.,0.) and config.delivery_mode=='reliable' and config.max_retransmissions==3
+                  and isclose(config.feedback_symbols*config.symbol_period_ns,operating[2],rel_tol=1e-5)
+                  and isclose(config.turnaround_symbols*config.symbol_period_ns,operating[3],rel_tol=1e-5)
+                  and all(run['source_bytes']==source_bytes for run in runs))
+    return [{
+        'Métrica':label,'Resultado':f'{value*scale:.4g} {unit}' if value is not None else 'Sin datos',
+        'Límite':f'{relation} {limit*scale:g} {unit}',
+        'Cumple':('Sí' if passed else 'No') if comparable and passed is not None else '—',
+    } for label,value,limit,relation,scale,unit,passed in checks],comparable
+
+
+def last_channel_estimate(folder, memory):
+    last = {}
+    failed = 0
+    training = folder/'entrenamiento.csv'
+    if training.is_file():
+        with training.open(encoding='utf-8-sig',newline='') as stream:
+            for row in csv.DictReader(stream):
+                if row.get('channel_estimation_failed')=='True':
+                    failed += 1
+                else:
+                    last = row
+    taps = [{'Tap':i,'I':float(last[f'estimated_h{i}_i']),'Q':float(last[f'estimated_h{i}_q'])}
+            for i in range(memory) if last.get(f'estimated_h{i}_i')]
+    return taps,failed
 
 
 def case_requirement_checks(channel, runs):
