@@ -157,7 +157,7 @@ def test_legacy_mobile_case_uses_the_effective_symbol_period(tmp_path):
 
 
 @pytest.mark.parametrize(('option','filename','size'),[
-    ('Quijote de prueba','quijote_prueba.txt',1424),
+    ('Quijote de prueba','quijote_prueba.txt',5056),
     ('Telemetría de ejemplo','telemetria_prueba.csv',1668),
 ])
 def test_gui_uses_the_complete_common_source(tmp_path,monkeypatch,option,filename,size):

@@ -39,7 +39,7 @@ Las representaciones introducidas al recorrer la arquitectura se resumen en la t
 
 En el diagrama, **bloque** designa una función del sistema. Para las unidades de datos se utilizarán los términos de la tabla. Un bloque de entrenamiento es un conjunto de pilotos, mientras que el campo `source_block_bytes` de las configuraciones indica el tamaño del paquete de fuente.
 
-La figura 2 representa estas transformaciones siguiendo el primer paquete del texto de 1424 bytes, con paquetes de hasta 128 bytes. Se utiliza Huffman para mostrar tanto el contenido comprimido como la información auxiliar que debe acompañarlo. Sus longitudes se han obtenido con el codificador proporcionado: 525 bits de contenido, almacenados en 66 bytes, y 75 bytes de información auxiliar para reconstruir el diccionario. Con cabecera y CRC se forma una trama de 158 bytes. Hamming (7,4) y QPSK producen después 1106 símbolos de datos, que se dividen en cinco fragmentos.
+La figura 2 representa estas transformaciones siguiendo el primer paquete del texto de 5056 bytes, con paquetes de hasta 128 bytes. Se utiliza Huffman para mostrar tanto el contenido comprimido como la información auxiliar que debe acompañarlo. Sus longitudes se han obtenido con el codificador proporcionado: 539 bits de contenido, almacenados en 68 bytes, y 84 bytes de información auxiliar para reconstruir el diccionario. Con cabecera y CRC se forma una trama de 169 bytes. Hamming (7,4) y QPSK producen después 1183 símbolos de datos, que se dividen en cinco fragmentos.
 
 Cada paquete de fuente origina su propia trama; los fragmentos de una misma trama no incorporan nuevas cabeceras ni CRC. En el último nivel de la figura sólo se desarrolla el primer fragmento, con sus pilotos y guardas. Las barras tienen escalas independientes entre niveles; las cifras indican las longitudes reales. El anexo desarrolla otro ejemplo, sin compresión, para comprobar el balance completo de duración.
 
@@ -51,10 +51,10 @@ Cada apartado describe una función del diagrama, su entrada, su salida y las de
 ### Fuente de información (T1)
 La entrada es un texto, una imagen o una tabla de telemetría. La salida es una **cadena de bytes**, todavía sin dividir en paquetes. El texto y el CSV se representan en UTF-8. Una imagen se convierte en píxeles RGB de un byte por componente, en orden R, G, B y por filas; se transmiten sus píxeles, no el contenedor PNG o JPEG. El tipo y las dimensiones de la fuente se conservan para representarla en el destino.
 
-Podéis seleccionar **Texto**, **Quijote de prueba**, **Imagen de ejemplo**, **Telemetría de ejemplo**, **Cargar imagen** o recuperar la fuente de una simulación guardada. **Quijote de prueba** carga los 1424 bytes del caso A. **Imagen de ejemplo** reproduce la carta RGB del caso B y **Telemetría de ejemplo** carga los 1668 bytes del CSV del caso C.
+Podéis seleccionar **Texto**, **Quijote de prueba**, **Imagen de ejemplo**, **Telemetría de ejemplo**, **Cargar imagen** o recuperar la fuente de una simulación guardada. **Quijote de prueba** carga los 5056 bytes del caso A. **Imagen de ejemplo** reproduce la carta RGB del caso B y **Telemetría de ejemplo** carga los 1668 bytes del CSV del caso C.
 
 ### Paquetización (T2)
-La entrada es la secuencia completa de N bytes. La salida es una **colección ordenada de paquetes** P_0,…,P_(K−1), con K=ceil(N/B). Cada paquete contiene B bytes originales, salvo el último cuando queda un resto. Por ejemplo, 1424 bytes y B=128 producen once paquetes de 128 bytes y uno de 16.
+La entrada es la secuencia completa de N bytes. La salida es una **colección ordenada de paquetes** P_0,…,P_(K−1), con K=ceil(N/B). Cada paquete contiene B bytes originales, salvo el último cuando queda un resto. Por ejemplo, 5056 bytes y B=128 producen 39 paquetes de 128 bytes y uno de 64.
 
 El diseñador elige **Bytes originales por paquete**, entre 8 y 1024. Esta decisión se aplica antes de comprimir: una imagen puede quedar dividida en medio de un píxel. No determina directamente el número de bits protegidos ni de símbolos transmitidos. El procesamiento posterior se aplica por separado a cada paquete, conservando su orden.
 
@@ -300,7 +300,7 @@ final del manual deriva cada suma de datos, pilotos y guardas.
   matrices grises y se siguen cargando los ensayos antiguos de escala de grises.
 - Telemetría de ejemplo: CSV completo de 96 registros, 1668 bytes, transmitido
   como texto. El simulador no interpreta sus columnas.
-- **Quijote de prueba** carga los 1424 bytes de `quijote_prueba.txt` para el caso A.
+- **Quijote de prueba** carga los 5056 bytes de `quijote_prueba.txt` para el caso A, el comienzo del primer capítulo de la [edición digital de Project Gutenberg](https://www.gutenberg.org/ebooks/2000).
   La opción **Texto** permite editar libremente el contenido.
 
 El tamaño configurable es el número de bytes originales por paquete (8–1024).
@@ -579,7 +579,7 @@ los recuentos para justificar la muestra y repetir con otras semillas.
 
 ## Casos de estudio y evaluación experimental
 
-El guion establece tres casos: transmisión de mensajes por un enlace satelital,
+El guion establece tres casos: distribución de textos por radio,
 imágenes de inspección en un canal desconocido y telemetría con retorno retardado.
 Las especificaciones se indican en el guion y se resumen en
 `GUIA_ALUMNADO_PROYECTO.md`. Se emplean modelos equivalentes de banda base.
@@ -596,8 +596,8 @@ Las fuentes comunes se conservan en `datos/proyecto_final/`.
 
 ## Ejemplo de duración y tasa útil
 
-Se transmite `quijote_prueba.txt`, de 1424 bytes: 11 paquetes de 128 bytes y uno
-de 16, porque 1424 = 11 × 128 + 16. Se usa sin compresión, Hamming (7,4),
+Se transmite `quijote_prueba.txt`, de 5056 bytes: 39 paquetes de 128 bytes y uno
+de 64, porque 5056 = 39 × 128 + 64. Se usa sin compresión, Hamming (7,4),
 QPSK, canal plano h=1, desplazamiento cero, ruido desactivado, modelo de un tap,
 LS M=7, D=0, 160 pilotos e intervalo 256; entrega Visualizar y semilla 101.
 
@@ -605,25 +605,25 @@ Cada paquete completo añade 13 bytes de cabecera y 4 de CRC: 128 + 13 + 4 = 145
 bytes, es decir, 1160 bits. Hamming forma 1160 / 4 = 290 palabras de 7 bits:
 2030 bits codificados. QPSK necesita 2030 / 2 = 1015 símbolos por paquete completo.
 
-El paquete final tiene 16 + 13 + 4 = 33 bytes, 264 bits. Hamming produce
-(264 / 4) × 7 = 462 bits codificados y QPSK 462 / 2 = 231 símbolos.
-Por eso el número total de símbolos de las tramas es 11 × 1015 + 231 = 11396.
+El paquete final tiene 64 + 13 + 4 = 81 bytes, 648 bits. Hamming produce
+(648 / 4) × 7 = 1134 bits codificados y QPSK 1134 / 2 = 567 símbolos.
+Por eso el número total de símbolos de las tramas es 39 × 1015 + 567 = 40152.
 No se requiere relleno adicional en esas divisiones.
 
 Cada trama completa de 1015 símbolos se divide en fragmentos de 256, 256, 256
-y 247, con entrenamiento antes de cada fragmento. La final de 231 utiliza un
-fragmento. Hay 11 × 4 + 1 = 45 entrenamientos, cada uno con 160 pilotos y dos
+y 247, con entrenamiento antes de cada fragmento. La final de 567 utiliza tres
+fragmentos: 256, 256 y 55. Hay 39 × 4 + 3 = 159 entrenamientos, cada uno con 160 pilotos y dos
 guardas de 16 períodos.
 
 | Componente | Cálculo | Períodos de símbolo |
 |---|---|---|
-| Símbolos de las tramas | 11 × 1015 + 231 | 11396 |
-| Símbolos de entrenamiento | 45 × 160 | 7200 |
-| Guardas | 45 × (16 + 16) | 1440 |
+| Símbolos de las tramas | 39 × 1015 + 567 | 40152 |
+| Símbolos de entrenamiento | 159 × 160 | 25440 |
+| Guardas | 159 × (16 + 16) | 5088 |
 | Confirmación y espera | Modo Visualizar | 0 |
-| Duración total | 11396 + 7200 + 1440 | 20036 |
+| Duración total | 40152 + 25440 + 5088 | 70680 |
 
-Se recuperan 1424 × 8 = 11392 bits originales. La tasa útil es
-G = 11392 / 20036 = 0.56858 bits originales por período de símbolo.
-La latencia media es 20036 / 12 = 1669.67 períodos por paquete; la duración
-completa es 20036 períodos. Las sumas están en paquetes.csv y entrenamiento.csv.
+Se recuperan 5056 × 8 = 40448 bits originales. La tasa útil es
+G = 40448 / 70680 = 0.57227 bits originales por período de símbolo.
+La latencia media es 70680 / 40 = 1767 períodos por paquete; la duración
+completa es 70680 períodos. A 4 Msímbolos/s, son 0,442 ms por paquete y 17,67 ms para todo el archivo. La tasa útil es 2,289 Mbit/s. Las sumas están en paquetes.csv y entrenamiento.csv.

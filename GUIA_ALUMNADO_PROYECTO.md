@@ -64,8 +64,8 @@ El resumen conjunto calcula los cocientes a partir de los totales.
 
 ## Casos de estudio
 
-- **A. Transmisión de mensajes mediante un enlace satelital.** Seleccionad
-  **Quijote de prueba**. **Multitrayecto** con los cuatro coeficientes del guion
+- **A. Distribución de textos por un enlace de radio.** Seleccionad
+  **Quijote de prueba**, extracto continuo de 5056 bytes. **Multitrayecto** con los cuatro coeficientes del guion
   y **Desconocido · caso A**,
   ambos a 10 dB.
   Velocidad fija de 4 Msímbolos/s. PER media ≤0.10, tasa útil media ≥2,20 Mbit/s
@@ -73,8 +73,9 @@ El resumen conjunto calcula los cocientes a partir de los totales.
 - **B. Transmisión de imágenes desde una unidad móvil.** Seleccionad
   **Imagen de ejemplo**, carta RGB de 64×64.
   **EVA · perfil publicado** y **Desconocido · caso B**, ambos a 20 dB.
-  Comparad dos velocidades entre 1, 2 y 4 Msímbolos/s con dos intervalos de
-  entrenamiento. Mantened la velocidad elegida al pasar al segundo canal.
+  Comparad dos velocidades entre 1, 2 y 4 Msímbolos/s con el mismo intervalo de
+  entrenamiento. Probad otro intervalo a la velocidad elegida y mantened esa
+  velocidad al pasar al segundo canal.
   PER media ≤0.02, tasa útil media ≥1,20 Mbit/s y latencia media ≤0,90 ms.
 - **C. Transmisión de telemetría con retorno retardado:** tabla de 96 registros,
   1668 bytes, seleccionable como **Telemetría de ejemplo**.
@@ -99,14 +100,14 @@ comparación. Las fuentes comunes están en `datos/proyecto_final/`.
 ## Evaluación experimental
 
 En cada caso encontrad una configuración completa para el primer canal. Para
-justificarla, comparad las alternativas del guion. Por ejemplo, probar dos
-tamaños de paquete con Huffman y dos sin compresión da cuatro pruebas del
-sistema completo. Los límites se aplican al diseño final. Las pruebas que
-incumplan un límite también sirven para decidir qué cambiar.
+justificarla, seguid las comparaciones del guion. Cambiad un parámetro por
+comparación y mantened los demás. Cuando estudiéis el transmisor, conservad
+el estimador y el ecualizador. Los límites se aplican al diseño final. Las
+pruebas que incumplan un límite también sirven para decidir qué cambiar.
 
-Probad primero el mismo diseño en el segundo canal. Tras evaluar dos ajustes
-motivados por las medidas, podéis conservar una configuración común o usar
-ajustes de recepción distintos con el mismo transmisor, respetando las
+Probad sólo el diseño seleccionado en el segundo canal. Si cumple, podéis
+conservar una configuración común. Si hace falta, ajustad la recepción a
+partir de las medidas, manteniendo el transmisor y respetando las
 condiciones del caso. Usad las semillas 101–103 para elegir y 901–905 para
 validar en ambos canales. Guardad la fuente, la configuración y los resultados.
 
