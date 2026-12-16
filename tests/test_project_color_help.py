@@ -98,6 +98,26 @@ def test_gui_fields_have_help_and_manual_available(tmp_path,monkeypatch):
     assert '<iframe' not in html and '<script' not in html
 
 
+def test_gui_applies_fixed_propagation_when_switching_profiles(tmp_path,monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv('TDI_RESULTS_DIR',str(tmp_path/'ensayos'))
+    root = Path(__file__).resolve().parents[1]
+    at = AppTest.from_file(str(root/'app_proyecto_final.py'),default_timeout=45).run()
+    for channel,period,doppler in [('profile_eva',500.,0.),('profile_epa',250.,0.),
+                                   ('profile_eva_mobile',500.,70.)]:
+        at.selectbox(key='cfg_channel').select(channel).run()
+        assert not at.exception
+        assert all(field.key not in ('cfg_symbol_period_ns','cfg_doppler_hz') for field in at.number_input)
+        assert any(item.value==f'{period:g} ns · {doppler:g} Hz' for item in at.markdown)
+        at.text_input(key='simulation_name').set_value(channel)
+        at.button(key='run').click().run()
+        assert not at.exception
+        folder = at.session_state['result_folder']
+        settings = json.loads((folder/'configuracion.json').read_text(encoding='utf-8'))['config']
+        assert settings['channel']==channel
+        assert (settings['symbol_period_ns'],settings['doppler_hz'])==(period,doppler)
+
+
 @pytest.mark.parametrize(('option','filename','size'),[
     ('Quijote de prueba','quijote_prueba.txt',1424),
     ('Telemetría de ejemplo','telemetria_prueba.csv',1668),

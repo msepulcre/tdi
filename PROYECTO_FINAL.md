@@ -135,8 +135,11 @@ La entrada es el vector de símbolos transmitidos, incluidos pilotos y guardas. 
 | Coeficientes propios | Entre 1 y 16 coeficientes complejos como pares [I,Q]. El plano usa el primero. Perfiles y ocultos ignoran esta lista. |
 | Desplazamiento | Valor complejo aditivo [I,Q]. Se estima a partir de pilotos; no representa un error de frecuencia de portadora. |
 | Ruido y E_s/N_0 | Ruido activable; relación entre -20 y 80 dB en el panel, definida antes del canal, no una SNR medida tras él. |
-| Período en perfiles | Entre 200 y 2000 ns para discretizar retardos de perfiles y su reloj físico. No cambia la dinámica del oculto lento o con salto. |
-| Doppler máximo | Entre 0 y 1000 Hz, sólo en EVA móvil. Controla las frecuencias aproximadas de variación de trayectos. |
+| Período de símbolo | Fijado por el escenario. El panel aplica 500 ns a EVA (referencia de B) y 250 ns a EPA (referencia de C). El período define la rejilla de retardos. |
+| Doppler máximo | Fijado por el escenario. EPA y EVA publicados tienen fases fijas (0 Hz), la variante EVA móvil usa 70 Hz y el caso B oculto tiene una variación preconfigurada. |
+
+En el escenario oculto del caso B, estudiad la variación del canal cambiando
+el número de pilotos, el intervalo de entrenamiento o el seguimiento LMS.
 
 ### Separación de entrenamiento y datos (R1)
 La entrada son las observaciones complejas recibidas de un fragmento. La salida identifica qué posiciones pertenecen a guardas, pilotos y datos, conservando las muestras de contexto necesarias para filtrar con memoria. Los pilotos recibidos y sus valores transmitidos conocidos alimentan el ajuste del receptor; las posiciones de datos se utilizan después para recuperar la información.
@@ -378,7 +381,7 @@ implementación de un estándar vehicular o satelital ni un sistema de RF comple
 EPA y EVA usan las tablas B.2-1 y B.2-2 del anexo B de
 [3GPP TS 36.104](https://www.etsi.org/deliver/etsi_TS/136100_136199/136104/10.14.00_60/ts_136104v101400p.pdf).
 Las tablas originales contienen 7 y 9 trayectos. Sus retardos se redondean al
-múltiplo más cercano del periodo elegido (200–2000 ns). Varios trayectos pueden
+múltiplo más cercano del período de símbolo del escenario. Varios trayectos pueden
 contribuir al mismo tap y se suman como amplitudes complejas. Las potencias medias
 se normalizan antes de generar las fases, sin renormalizar cada realización.
 `canal.json` conserva el PDP, la rejilla y el error de cuantificación para los
@@ -462,7 +465,8 @@ El ZIP del panel es una exportación opcional de figuras y configuración.
 la aplicación.
 
 Desde **Simulaciones realizadas** se puede cargar la fuente y la configuración
-para volver a simular.
+para volver a simular. Si una configuración antigua de un perfil tiene otros
+valores de período o Doppler, el panel aplica los del escenario a la nueva simulación.
 Para repetir desde consola:
 
 ```text

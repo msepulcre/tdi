@@ -29,6 +29,12 @@ HISTORY = 'Simulaciones realizadas'
 GUIDE = 'Guía'
 PANEL_EQUALIZERS = ('direct','ls','zf','estimated_mmse','lms','wiener_oracle')
 INTERNAL_DECODER_FIELDS = {'decoder_decision','calibration_symbols'}
+PANEL_PROFILE_SETTINGS = {
+    'profile_epa': {'symbol_period_ns': 250., 'doppler_hz': 0.},
+    'profile_eva': {'symbol_period_ns': 500., 'doppler_hz': 0.},
+    'profile_eva_mobile': {'symbol_period_ns': 500., 'doppler_hz': 70.},
+    'hidden_profile': {'symbol_period_ns': 250.},
+}
 st.set_page_config(page_title='Simulador de comunicaciones · TDI',layout='wide')
 st.html('''<style>
 [data-testid="stHeader"] {min-height:0!important;height:2.45rem!important;pointer-events:none;}
@@ -135,8 +141,10 @@ def load_selected(folder):
             if settings['equalizer'] not in PANEL_EQUALIZERS:
                 settings.update(equalizer='ls',decision_directed=False)
             settings['decoder_decision'] = 'hard'
+        settings.update(PANEL_PROFILE_SETTINGS.get(settings['channel'], {}))
+        if settings != config.to_dict():
             config = LinkConfig.from_dict(settings)
-            st.session_state['notice'] = ('warning','Se han adaptado los ajustes de recepción al panel del proyecto. '
+            st.session_state['notice'] = ('warning','Se han adaptado los parámetros recuperados al panel del proyecto. '
                                           'Los resultados guardados corresponden a la configuración original.')
         set_defaults(config)
         st.session_state.update(trials=trials, loaded_source=source, src_kind=SOURCE_FROM_TRIAL,
@@ -270,13 +278,13 @@ with setup, st.container(key='panel_enlace'):
         block('Guardas calculadas', fixed=True)
 
     lane('Canal de comunicaciones')
-    scenario,coeff,off,noise,snr,period,doppler = st.columns([1.62,1.42,1.05,.75,1,1,1], gap='small')
+    scenario,coeff,off,noise,snr,propagation = st.columns([1.62,1.42,1.05,.75,1,1.6], gap='small')
     with scenario:
         cfg['channel'] = select('Escenario','channel',['known_flat','known_multipath','profile_epa',
             'profile_eva','profile_eva_mobile','hidden_case_a','hidden_case_b','hidden_case_c',
             'hidden_fixed','hidden_slow','hidden_switch','hidden_profile'])
     public_taps = cfg['channel'].startswith('known_')
-    profile = cfg['channel'].startswith('profile_') or cfg['channel']=='hidden_profile'
+    cfg.update(PANEL_PROFILE_SETTINGS.get(cfg['channel'], {}))
     with coeff:
         taps = st.text_input('Taps [I,Q]',json.dumps(defaults['taps']),key='cfg_taps',
                              help=FIELD_HELP['taps'],disabled=not public_taps)
@@ -287,11 +295,14 @@ with setup, st.container(key='panel_enlace'):
                                            key='cfg_noise_enabled',help=FIELD_HELP['noise_enabled'])
     with snr:
         cfg['esn0_db'] = decimal('Es/N0 (dB)','esn0_db',-20.,80.,.5,disabled=not cfg['noise_enabled'])
-    with period:
-        cfg['symbol_period_ns'] = decimal('Período (ns)','symbol_period_ns',200.,2000.,50.,disabled=not profile)
-    with doppler:
-        cfg['doppler_hz'] = decimal('Doppler (Hz)','doppler_hz',0.,1000.,5.,
-                                    disabled=cfg['channel']!='profile_eva_mobile')
+    with propagation:
+        if cfg['channel'].startswith('profile_'):
+            st.caption('Período y Doppler máximo',
+                       help=FIELD_HELP['symbol_period_ns']+' '+FIELD_HELP['doppler_hz'])
+            st.markdown(f"{cfg['symbol_period_ns']:g} ns · {cfg['doppler_hz']:g} Hz")
+        elif cfg['channel'] in ('hidden_case_b','hidden_profile'):
+            st.caption('Propagación')
+            st.markdown('Fijada por el escenario')
 
     lane('Receptor →')
     estimation_col,eq_col,demod_col,decoding_col,end_col = st.columns([1.35,1.5,1.12,1.12,1.12], gap='small')

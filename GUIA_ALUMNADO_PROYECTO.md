@@ -69,10 +69,13 @@ El resumen conjunto calcula los cocientes a partir de los totales.
   media por paquete ≤6000 períodos en cada condición.
 - **B. Transmisión de imágenes desde una unidad móvil.** Seleccionad
   **Imagen de ejemplo**, carta RGB de 64×64.
-  EVA a 500 ns y **Oculto · caso B**, ambos a 20 dB. PER media ≤0.02,
+  **EVA · perfil publicado** (500 ns preconfigurados) y **Oculto · caso B**,
+  ambos a 20 dB. Ajustad el entrenamiento para seguir la variación del canal oculto.
+  PER media ≤0.02,
   tasa útil media ≥0.45 y latencia media ≤3000.
 - **C. Transmisión de telemetría con retorno retardado:** tabla de 96 registros,
-  1668 bytes, seleccionable como **Telemetría de ejemplo**. EPA a 250 ns y
+  1668 bytes, seleccionable como **Telemetría de ejemplo**.
+  **EPA · perfil publicado** (250 ns preconfigurados) y
   **Oculto · caso C**, ambos a 15 dB. Confirmación de 16 períodos y espera de
   2048 para validar; comparación con 32 en EPA.
   En cada condición: PER media ≤0.05, tasa útil media ≥0.45 y latencia media ≤6500.
