@@ -131,12 +131,12 @@ La entrada es el vector de símbolos transmitidos, incluidos pilotos y guardas. 
 
 | Parámetro | Opciones y significado |
 |---|---|
-| Escenario | Plano, Multitrayecto, perfiles EPA y EVA, EVA con Doppler aproximado y opciones Desconocido. |
+| Escenario | Dos opciones por caso, una de referencia y otra Desconocido. Plano y Multitrayecto permiten configurar un canal propio. |
 | Coeficientes propios | Entre 1 y 16 coeficientes complejos como pares [I,Q] en Multitrayecto. Plano usa el primero. |
 | Desplazamiento | Valor complejo aditivo [I,Q]. Se estima a partir de pilotos; no representa un error de frecuencia de portadora. |
-| Ruido y E_s/N_0 | Ruido activable; relación entre -20 y 80 dB en el panel, definida antes del canal, no una SNR medida tras él. |
+| Ruido y E_s/N_0 | En los escenarios de los casos se aplica automáticamente el valor de referencia y se muestra el efectivo a la velocidad seleccionada. En Plano y Multitrayecto se puede controlar el ruido y fijar E_s/N_0 entre −20 y 80 dB. La relación se define antes del canal. |
 | Velocidad de símbolo | En los tres casos se elige de 1 a 5 Msímbolos/s. El período define la rejilla de retardos. |
-| Doppler máximo | Fijado por el escenario. EPA y EVA publicados tienen fases fijas (0 Hz), la variante EVA móvil usa 70 Hz y **Desconocido · caso B** tiene una variación preconfigurada. |
+| Doppler máximo | Fijado por el escenario. Los canales de referencia EPA y EVA tienen fases fijas (0 Hz) y **Desconocido · caso B** tiene una variación preconfigurada. |
 
 En **Desconocido · caso B**, estudiad la variación del canal cambiando
 el número de pilotos, el intervalo de entrenamiento o el seguimiento LMS.
@@ -379,8 +379,7 @@ implementación de un estándar vehicular o satelital ni un sistema de RF comple
 
 - **Plano** usa el primer tap introducido por el usuario.
 - **Multitrayecto** usa todos los taps introducidos por el usuario.
-- EPA/EVA: perfiles publicados, fases aleatorias fijas y retardos redondeados.
-- EVA móvil: añade Doppler por trayecto sobre el reloj físico de símbolos.
+- Las referencias de B y C usan los perfiles publicados EVA y EPA, respectivamente, con fases aleatorias fijas y retardos redondeados.
 - **Desconocido** identifica un escenario cuyo modelo y coeficientes son
   desconocidos para quien maneja el simulador. Se caracterizan mediante pruebas.
 
@@ -478,8 +477,8 @@ El ZIP del panel es una exportación opcional de figuras y configuración.
 la aplicación.
 
 Desde **Simulaciones realizadas** se puede cargar la fuente y la configuración
-para volver a simular. Si una configuración antigua de un perfil tiene otros
-valores de período o Doppler, el panel aplica los del escenario a la nueva simulación.
+para volver a simular con los escenarios del panel. Para los canales archivados
+se pueden consultar los resultados y exportar el JSON.
 Para repetir desde consola:
 
 ```text

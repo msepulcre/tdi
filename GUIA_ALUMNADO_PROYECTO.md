@@ -70,10 +70,13 @@ El resumen conjunto calcula los cocientes a partir de los totales.
 | B | 14 y 19 dB a 2 Msímbolos/s | 2 % | 1,20 Mbit/s | 0,90 ms | PER media al primer intento ≤ 7 %. |
 | C | 15 y 13 dB a 4 Msímbolos/s | 5 % | 1,80 Mbit/s | 1,625 ms | 0 paquetes perdidos o entregados después de 2 ms. |
 
-El panel fija la fuente, el ruido, el retorno y el máximo de tres reenvíos.
-Podéis elegir de 1 a 5 Msímbolos/s y todos los ajustes libres del transmisor
-y del receptor. Al variar la velocidad cambian los retardos en períodos de
-símbolo y el Es/N₀ efectivo.
+En **Canal de comunicaciones → Escenario**, elegid una de las dos opciones del
+caso. El panel fija la fuente, el Es/N₀ de referencia, el retorno y el máximo de
+tres reenvíos. Podéis elegir de 1 a 5 Msímbolos/s y todos los ajustes libres del
+transmisor y del receptor. El panel calcula el Es/N₀ efectivo a la velocidad
+elegida. Al variar la velocidad también cambian los retardos en períodos de
+símbolo. En **Desconocido**, caracterizad el canal mediante transmisiones con
+pilotos. El receptor también se entrena con pilotos en el escenario de referencia.
 
 ## Evaluación experimental
 

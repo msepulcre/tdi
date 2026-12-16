@@ -47,12 +47,15 @@ CHANNEL_LABELS = {
     'hidden_switch': 'Desconocido · prueba 3',
     'hidden_profile': 'Desconocido · prueba 4',
 }
+PANEL_CHANNELS = (
+    'known_flat','known_multipath',
+    'reference_case_a','hidden_case_a',
+    'reference_case_b','hidden_case_b',
+    'reference_case_c','hidden_case_c',
+)
 PANEL_PROFILE_SETTINGS = {
-    'profile_epa': {'symbol_period_ns': 250., 'doppler_hz': 0.},
-    'profile_eva': {'symbol_period_ns': 500., 'doppler_hz': 0.},
     'reference_case_b': {'doppler_hz': 0.},
     'reference_case_c': {'doppler_hz': 0.},
-    'profile_eva_mobile': {'symbol_period_ns': 500., 'doppler_hz': 70.},
 }
 st.set_page_config(page_title='Simulador de comunicaciones · TDI',layout='wide')
 st.html('''<style>
@@ -155,6 +158,11 @@ def reset_parameters():
 def load_selected(folder):
     try:
         source, config = load_experiment(folder)
+        if config.channel not in PANEL_CHANNELS:
+            st.session_state['notice'] = (
+                'warning','El canal de esta simulación está archivado. Puedes consultar sus resultados '
+                'y exportar su configuración desde el historial.')
+            return
         evaluation_file = folder/'evaluacion.json'
         trials = json.loads(evaluation_file.read_text(encoding='utf-8'))['trials'] if evaluation_file.exists() else 1
         settings = config.to_dict()
@@ -306,7 +314,7 @@ with setup, st.container(key='panel_enlace'):
     lane('Canal de comunicaciones')
     scenario,coeff,off,noise,snr,propagation = st.columns([1.62,1.42,1.05,.75,1,1.6], gap='small')
     with scenario:
-        cfg['channel'] = select('Escenario','channel',list(CHANNEL_LABELS))
+        cfg['channel'] = select('Escenario','channel',PANEL_CHANNELS)
     public_taps = cfg['channel'].startswith('known_')
     cfg['symbol_period_ns'] = LinkConfig.symbol_period_ns
     cfg.update(PANEL_PROFILE_SETTINGS.get(cfg['channel'], {}))
@@ -344,6 +352,7 @@ with setup, st.container(key='panel_enlace'):
             effective = effective_esn0_db(LinkConfig(channel=cfg['channel'],esn0_db=cfg['esn0_db'],
                                                      symbol_period_ns=cfg['symbol_period_ns']))
             esn0.markdown(f'{effective:.2f} dB')
+            st.caption(f'Referencia: {operating[1]:g} dB a {1000/operating[0]:g} Msímbolos/s')
         else:
             st.caption('Velocidad de símbolo',help=FIELD_HELP['symbol_period_ns'])
             st.markdown(f"{1000/cfg['symbol_period_ns']:g} Msímbolos/s · {cfg['symbol_period_ns']:g} ns")
@@ -368,7 +377,7 @@ with setup, st.container(key='panel_enlace'):
                                                    disabled=cfg['channel_estimator']!='kalman')
     with eq_col:
         block('R3 Ecualización')
-        fixed_public = not cfg['channel'].startswith('hidden') and cfg['channel']!='profile_eva_mobile'
+        fixed_public = not cfg['channel'].startswith('hidden')
         equalizers = PANEL_EQUALIZERS if fixed_public else PANEL_EQUALIZERS[:-1]
         if st.session_state.get('cfg_equalizer',defaults['equalizer']) not in equalizers:
             st.session_state['cfg_equalizer'] = 'ls'

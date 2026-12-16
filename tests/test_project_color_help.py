@@ -85,9 +85,12 @@ def test_gui_fields_have_help_and_manual_available(tmp_path,monkeypatch):
     at = AppTest.from_file(str(root/'app_proyecto_final.py'),default_timeout=45).run()
     assert not at.exception
     scenarios = at.selectbox(key='cfg_channel').options
-    assert scenarios[:2]==['Plano','Multitrayecto']
-    assert {'Multitrayecto · caso A','EVA publicado · caso B','EPA publicado · caso C',
-            'Desconocido · caso A','Desconocido · caso B','Desconocido · caso C'} <= set(scenarios)
+    assert scenarios==[
+        'Plano','Multitrayecto',
+        'Multitrayecto · caso A','Desconocido · caso A',
+        'EVA publicado · caso B','Desconocido · caso B',
+        'EPA publicado · caso C','Desconocido · caso C',
+    ]
     for collection in (at.selectbox,at.number_input,at.slider,at.checkbox,at.text_input,at.text_area,at.multiselect):
         for field in collection:
             assert field.proto.help,field.label
@@ -104,8 +107,11 @@ def test_gui_fields_have_help_and_manual_available(tmp_path,monkeypatch):
 
 @pytest.mark.parametrize(('channel','name','rate','snr','ack','wait','filename'),[
     ('reference_case_a','Quijote de prueba',3,10.,4000,8000,'quijote_prueba.txt'),
+    ('hidden_case_a','Quijote de prueba',2,10.,4000,8000,'quijote_prueba.txt'),
+    ('reference_case_b','Imagen de ejemplo',3,14.,8000,16000,None),
     ('hidden_case_b','Imagen de ejemplo',5,19.,8000,16000,None),
     ('reference_case_c','Telemetría de ejemplo',2,15.,4000,512000,'telemetria_prueba.csv'),
+    ('hidden_case_c','Telemetría de ejemplo',3,13.,4000,512000,'telemetria_prueba.csv'),
 ])
 def test_gui_case_saves_fixed_conditions_and_selected_speed(tmp_path,monkeypatch,channel,name,rate,snr,ack,wait,filename):
     from streamlit.testing.v1 import AppTest
@@ -114,6 +120,8 @@ def test_gui_case_saves_fixed_conditions_and_selected_speed(tmp_path,monkeypatch
     at = AppTest.from_file(str(root/'app_proyecto_final.py'),default_timeout=90).run()
     at.selectbox(key='cfg_channel').select(channel).run()
     assert any(item.value==name for item in at.markdown)
+    assert not any(field.key=='cfg_esn0_db' for field in at.number_input)
+    assert any(item.value.startswith(f'Referencia: {snr:g} dB a ') for item in at.caption)
     at.selectbox(key='case_rate').select(rate).run()
     at.text_input(key='simulation_name').set_value(channel)
     at.button(key='run').click().run()
