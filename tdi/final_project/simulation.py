@@ -85,6 +85,8 @@ def _receive_attempt(symbols, config, channel, pilots_rng, receiver_state,
         if take:
             scatter.append(np.column_stack([symbols_chunk[:take],measured['received'][:take],z[:take]]))
             sample_budget -= take
+        estimated_taps = measured['estimated_taps']
+        estimated_offset = measured['estimated_offset']
         row = {'packet':packet,'attempt':attempt,'chunk':chunk_offset+len(chunks),
                'clock_end':measured['clock_end'],'data_symbols':len(symbols_chunk),
                'pilot_symbols':measured['pilots'],'guard_symbols':measured['guards'],
@@ -97,11 +99,13 @@ def _receive_attempt(symbols, config, channel, pilots_rng, receiver_state,
                'model_residual_power':measured.get('model_residual_power',0.),
                'effective_gain_i':float(measured.get('effective_gain',1.).real),
                'effective_gain_q':float(complex(measured.get('effective_gain',1.)).imag),
-               'estimated_offset_i':float(measured['estimated_offset'].real),
-               'estimated_offset_q':float(measured['estimated_offset'].imag)}
-        for tap,value in enumerate(measured['estimated_taps']):
-            row[f'estimated_h{tap}_i'] = float(value.real)
-            row[f'estimated_h{tap}_q'] = float(value.imag)
+               'channel_estimation_failed':estimated_taps is None,
+               'estimated_offset_i':None if estimated_offset is None else float(estimated_offset.real),
+               'estimated_offset_q':None if estimated_offset is None else float(estimated_offset.imag)}
+        for tap in range(config.channel_memory):
+            value = None if estimated_taps is None else estimated_taps[tap]
+            row[f'estimated_h{tap}_i'] = None if value is None else float(value.real)
+            row[f'estimated_h{tap}_q'] = None if value is None else float(value.imag)
         chunks.append(row)
     samples = np.vstack(scatter) if scatter else np.empty((0,3),complex)
     return np.concatenate(hard_parts),chunks,samples,pilot_errors,receiver_state

@@ -317,7 +317,10 @@ with setup, st.container(key='panel_enlace'):
     estimation_col,eq_col,demod_col,decoding_col,end_col = st.columns([1.35,1.5,1.12,1.12,1.12], gap='small')
     with estimation_col:
         block('R1 Separación de pilotos y datos',fixed=True)
-        block('R12 Estimación del canal')
+        estimator_title = 'R2 Estimación del canal'
+        if st.session_state.get('cfg_equalizer',defaults['equalizer'])=='dfe':
+            estimator_title += ' (diagnóstico)'
+        block(estimator_title)
         cfg['channel_estimator'] = select('Estimador','channel_estimator',['ls','ridge','kalman'])
         memory,regularization,kalman = st.columns([.82,1,1.08], gap='small')
         with memory:
@@ -329,7 +332,7 @@ with setup, st.container(key='panel_enlace'):
             cfg['kalman_process_ratio'] = decimal('Q/R Kalman','kalman_process_ratio',0.,1.,.00001,'%.6f',
                                                    disabled=cfg['channel_estimator']!='kalman')
     with eq_col:
-        block('R2 Ecualización')
+        block('R3 Ecualización')
         fixed_public = not cfg['channel'].startswith('hidden') and cfg['channel']!='profile_eva_mobile'
         equalizers = PANEL_EQUALIZERS if fixed_public else PANEL_EQUALIZERS[:-1]
         if st.session_state.get('cfg_equalizer',defaults['equalizer']) not in equalizers:
@@ -352,17 +355,17 @@ with setup, st.container(key='panel_enlace'):
             cfg['dfe_feedback_length'] = integer('Taps DFE','dfe_feedback_length',1,16,
                                                  disabled=cfg['equalizer']!='dfe')
     with demod_col:
-        block('R3 Demodulación',fixed=True)
+        block('R4 Demodulación',fixed=True)
     cfg['decoder_decision'] = 'hard'
     convolutional = cfg['coding']=='convolutional'
     with decoding_col:
-        block('R4 Desaleatorización',fixed=True)
-        block('R5 Desentrelazado',fixed=True)
-        block('R6 Decodificación de canal')
+        block('R5 Desaleatorización',fixed=True)
+        block('R6 Desentrelazado',fixed=True)
+        block('R7 Decodificación de canal')
         cfg['decision_depth'] = integer('Profundidad Viterbi','decision_depth',1,128,disabled=not convolutional)
     with end_col:
-        for title in ('R7 Verificación de integridad','R8 Lectura de cabecera','R9 Decodificación de fuente',
-                      'R10 Reensamblado','R11 Destino de información'):
+        for title in ('R8 Verificación de integridad','R9 Lectura de cabecera','R10 Decodificación de fuente',
+                      'R11 Reensamblado','R12 Destino de información'):
             block(title,fixed=True)
 
     delivery_panel, series_panel = st.columns([1,1.13],gap='small')
@@ -553,13 +556,19 @@ def show_run(source,cfg,run_folder,seed,metrics):
 
     st.subheader('Canal estimado',anchor=False,help=UI_HELP['channel_plot'])
     last = None
+    failed = 0
     training = run_folder/'entrenamiento.csv'
     if training.is_file():
         with training.open(encoding='utf-8-sig',newline='') as stream:
-            for last in csv.DictReader(stream):
-                pass
+            for row in csv.DictReader(stream):
+                if row.get('channel_estimation_failed')=='True':
+                    failed += 1
+                else:
+                    last = row
+    if failed:
+        st.caption(f'R2 no obtuvo una estimación en {failed} fragmento(s). El DFE siguió funcionando.')
     taps = [{'Tap':i,'I':float(last[f'estimated_h{i}_i']),'Q':float(last[f'estimated_h{i}_q'])}
-            for i in range(cfg.channel_memory) if last and f'estimated_h{i}_i' in last]
+            for i in range(cfg.channel_memory) if last and last.get(f'estimated_h{i}_i')]
     if taps:
         st.dataframe(taps,hide_index=True,width=520)
     else:

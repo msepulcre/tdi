@@ -82,6 +82,48 @@ def test_dfe_rejects_insufficient_training():
         cfg.validate()
 
 
+def test_dfe_can_use_fewer_pilots_than_r12_requires():
+    cfg = LinkConfig(coding='none',equalizer='dfe',equalizer_length=1,dfe_feedback_length=1,
+                     channel_memory=16,pilot_symbols=12,noise_enabled=False)
+    source = Source(b'Canal sin diagnostico')
+    result = simulate(source,cfg)
+    assert result.reconstructed==source.data
+    assert all(row['channel_estimation_failed'] for row in result.chunks)
+    assert all(row['estimated_h0_i'] is None for row in result.chunks)
+
+
+def test_dfe_survives_intermittent_r12_failure(tmp_path,monkeypatch):
+    import csv
+    from tdi.final_project import receiver
+    from tdi.final_project.reporting import save_experiment
+
+    cfg = LinkConfig(coding='none',equalizer='dfe',noise_enabled=False,pilot_interval=64)
+    source = Source(b'Comparacion con los mismos pilotos y muestras')
+    expected = simulate(source,cfg)
+    fit = receiver.fit_channel
+    calls = 0
+
+    def intermittent_failure(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls%2:
+            raise np.linalg.LinAlgError('Fallo de R12')
+        return fit(*args,**kwargs)
+
+    monkeypatch.setattr(receiver,'fit_channel',intermittent_failure)
+    result = simulate(source,cfg)
+    assert result.reconstructed==expected.reconstructed==source.data
+    np.testing.assert_array_equal(result.constellation,expected.constellation)
+    folder = save_experiment(result,tmp_path)
+    with (folder/'entrenamiento.csv').open(encoding='utf-8-sig',newline='') as stream:
+        rows = list(csv.DictReader(stream))
+    assert rows[0]['channel_estimation_failed']=='True' and rows[0]['estimated_h0_i']==''
+    assert rows[1]['channel_estimation_failed']=='False' and rows[1]['estimated_h0_i']!=''
+    calls = 0
+    with pytest.raises(np.linalg.LinAlgError,match='Fallo de R12'):
+        simulate(source,replace(cfg,equalizer='zf'))
+
+
 def test_decision_tracking_rejects_incompatible_equalizer_and_soft_output():
     cfg = LinkConfig(equalizer='lms', decision_directed=True)
     with pytest.raises(ValueError, match='seguimiento dirigido'):

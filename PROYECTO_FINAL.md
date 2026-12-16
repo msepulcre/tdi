@@ -13,11 +13,11 @@ La inserción de cabecera (T4) reúne la identificación del codificador, las lo
 La codificación de canal (T6) transforma los bits de la trama en bits protegidos. En los códigos por bloques, se forman palabras de código y se completa la última si es necesario. El entrelazado (T7) cambia el orden de los bits y la aleatorización (T8) aplica una secuencia reversible; ninguna de estas dos operaciones añade redundancia. La modulación (T9) convierte los bits en símbolos de datos s_i. T10 divide esta secuencia en fragmentos de transmisión, también llamados segmentos de símbolos, para limitar la separación entre entrenamientos. T11 incorpora pilotos conocidos y guardas a cada fragmento. Los fragmentos pertenecen a la misma trama: no se vuelven a comprimir ni reciben nuevas cabeceras o comprobaciones de integridad.
 
 ### Receptor.
-El canal transforma los símbolos transmitidos en observaciones complejas recibidas. R1 identifica las posiciones de pilotos y datos. La estimación del canal (R12) utiliza los pilotos recibidos y sus valores conocidos para obtener los coeficientes del canal y el desplazamiento aditivo. La ecualización (R2) utiliza el entrenamiento para ajustar un filtro y recuperar estimaciones de los símbolos de datos, compensando las distorsiones del canal. La estimación entrega parámetros al receptor; las muestras de datos siguen la conexión directa hacia el ecualizador.
+El canal transforma los símbolos transmitidos en observaciones complejas recibidas. R1 identifica las posiciones de pilotos y datos. La estimación del canal (R2) utiliza los pilotos recibidos y sus valores conocidos para obtener los coeficientes del canal y el desplazamiento aditivo. La ecualización (R3) utiliza el entrenamiento para ajustar un filtro y recuperar estimaciones de los símbolos de datos, compensando las distorsiones del canal. La estimación entrega parámetros al receptor; las muestras de datos siguen la conexión directa hacia el ecualizador.
 
-La demodulación (R3) produce bits decididos a partir de los símbolos ecualizados. R4 deshace la aleatorización y R5 restituye el orden de los bits anterior al entrelazado. La decodificación de canal (R6) procesa la secuencia completa correspondiente a la trama, intenta corregir sus errores y devuelve los bits estimados de F_i. No se decodifica cada fragmento como si fuera una trama independiente.
+La demodulación (R4) produce bits decididos a partir de los símbolos ecualizados. R5 deshace la aleatorización y R6 restituye el orden de los bits anterior al entrelazado. La decodificación de canal (R7) procesa la secuencia completa correspondiente a la trama, intenta corregir sus errores y devuelve los bits estimados de F_i. No se decodifica cada fragmento como si fuera una trama independiente.
 
-R7 comprueba la integridad de la trama recibida. R8 interpreta su cabecera y separa el contenido comprimido C_i y la información auxiliar A_i, junto con sus longitudes. La decodificación de fuente (R9) reconstruye el paquete de fuente utilizando esos datos. R10 sitúa cada paquete reconstruido en su posición dentro de la secuencia de fuente, conservando los huecos de los paquetes no entregados. Finalmente, R11 representa la secuencia reconstruida como texto, imagen o telemetría e identifica las pérdidas mediante su máscara de entrega.
+R8 comprueba la integridad de la trama recibida. R9 interpreta su cabecera y separa el contenido comprimido C_i y la información auxiliar A_i, junto con sus longitudes. La decodificación de fuente (R10) reconstruye el paquete de fuente utilizando esos datos. R11 sitúa cada paquete reconstruido en su posición dentro de la secuencia de fuente, conservando los huecos de los paquetes no entregados. Finalmente, R12 representa la secuencia reconstruida como texto, imagen o telemetría e identifica las pérdidas mediante su máscara de entrega.
 
 El control de entrega recibe el resultado de integridad y comprueba también la validez de la cabecera, la decodificación de fuente y el estado del receptor. Si procede repetir, solicita la misma trama pendiente, representada junto a la salida de T5. En la implementación se conservan también sus símbolos modulados: reutilizarlos evita recalcular las etapas anteriores y la ejecución continúa en T10 con nuevos pilotos. Se repite la trama completa, no sólo el fragmento que haya fallado. La comparación con la fuente original se reserva al evaluador y no decide la confirmación.
 
@@ -146,8 +146,8 @@ La entrada son las observaciones complejas recibidas de un fragmento. La salida 
 
 No hay un control de adquisición o sincronización: sus límites se suponen conocidos. Este bloque **no elimina físicamente todo el contexto antes de ecualizar**, pues las ventanas del filtro pueden incluir muestras de las regiones adyacentes.
 
-### Estimación del canal (R12)
-Las entradas son las muestras de entrenamiento recibidas y los pilotos transmitidos conocidos. Las salidas son los coeficientes estimados del canal, un desplazamiento aditivo estimado y la potencia residual del ajuste. Son **parámetros del receptor**, no una nueva secuencia de datos. Por eso R12 aparece como una rama auxiliar del diagrama, separada de la ecualización. La tabla siguiente resume sus opciones.
+### Estimación del canal (R2)
+Las entradas son las muestras de entrenamiento recibidas y los pilotos transmitidos conocidos. Las salidas son los coeficientes estimados del canal, un desplazamiento aditivo estimado y la potencia residual del ajuste. Son **parámetros del receptor**, no una nueva secuencia de datos. Por eso R2 aparece como una rama auxiliar del diagrama, separada de la ecualización. La tabla siguiente resume sus opciones.
 
 | Parámetro | Opciones y significado |
 |---|---|
@@ -158,12 +158,12 @@ Las entradas son las muestras de entrenamiento recibidas y los pilotos transmiti
 
 Kalman conserva la estimación y su incertidumbre entre entrenamientos. Arranca con LS, predice los taps como un paseo aleatorio y corrige con pilotos. El desplazamiento se supone constante. Q/R = 0 supone taps fijos. Aumentarlo da más peso a los pilotos recientes.
 
-### Ecualización (R2)
-La entrada principal son las observaciones complejas; la salida es una estimación compleja de cada símbolo de datos. El ecualizador utiliza pilotos para ajustar sus pesos. Además recibe el desplazamiento estimado por R12 y, en los métodos que lo requieren, el modelo de canal y su potencia residual. LS ajusta sus pesos directamente con pilotos; no construye su filtro a partir de los coeficientes estimados del canal.
+### Ecualización (R3)
+La entrada principal son las observaciones complejas. La salida es una estimación compleja de cada símbolo de datos. Según el método, el ecualizador ajusta sus pesos con los pilotos o utiliza el modelo de canal estimado por R2. LS ajusta sus pesos con pilotos y centra las muestras con el desplazamiento estimado por R2.
 
 La tabla siguiente resume las elecciones. LMS conserva los pesos entre entrenamientos. Durante los datos se puede mantener el filtro fijo o adaptarlo mediante decisiones. El retardo de decisión determina la alineación de los símbolos recuperados.
 
-**DFE con pilotos** ajusta por mínimos cuadrados el filtro directo, el de realimentación y un término constante. Utiliza las muestras recibidas y los pilotos conocidos, también como símbolos anteriores durante el entrenamiento. En el tramo de datos, los pesos se mantienen fijos y el filtro de realimentación usa las decisiones anteriores para cancelar sus ecos. Una decisión incorrecta puede afectar a las siguientes. El ajuste DFE no usa los coeficientes de canal ni el desplazamiento estimados por R12, que se siguen calculando para el diagnóstico.
+**DFE con pilotos** ajusta por mínimos cuadrados el filtro directo, el de realimentación y un término constante. Utiliza las muestras recibidas y los pilotos conocidos, también como símbolos anteriores durante el entrenamiento. En el tramo de datos, los pesos se mantienen fijos y el filtro de realimentación usa las decisiones anteriores para cancelar sus ecos. Una decisión incorrecta puede afectar a las siguientes. Con DFE, R2 se ejecuta para el diagnóstico. Si faltan pilotos para estimar el canal o falla el cálculo, el DFE sigue procesando los datos siempre que pueda entrenar sus propios filtros. En `entrenamiento.csv`, `channel_estimation_failed` marca el fragmento y se dejan vacíos los campos de la estimación.
 
 | Parámetro | Opciones y significado |
 |---|---|
@@ -176,47 +176,47 @@ La tabla siguiente resume las elecciones. LMS conserva los pesos entre entrenami
 
 ZF aproxima una respuesta de impulso usando el canal estimado y el retardo elegido. Puede amplificar el ruido. Los errores de decisión pueden desplazar el filtro si se activa el seguimiento durante datos.
 
-### Demodulación (R3)
+### Demodulación (R4)
 La entrada son los símbolos complejos ecualizados. La salida son los **bits decididos** según la constelación de T9. Se concatenan las salidas de los fragmentos de una misma trama y se retira el relleno de modulación registrado por el simulador.
 
-### Desaleatorización (R4)
+### Desaleatorización (R5)
 La entrada son los bits de una trama en el orden de transmisión. La salida invierte la secuencia compartida de T8, conservando longitud y orden. Se aplica XOR con la misma secuencia compartida. No tiene un parámetro independiente.
 
-### Desentrelazado (R5)
+### Desentrelazado (R6)
 La entrada son los bits desaleatorizados. La salida restituye el orden de los bits codificados anterior a T7. Utiliza la misma permutación y número de filas del transmisor. No vuelve a tomar decisiones ni añade bits; prepara la secuencia completa para la decodificación de canal.
 
-### Decodificación de canal (R6)
+### Decodificación de canal (R7)
 La entrada son los bits en el orden del código. La salida son los bits estimados de la trama original, una vez retirados el relleno y la terminación. Se agrupan en bytes para la verificación posterior. Con Reed–Solomon, un fallo detectado por el decodificador impide el ACK incluso si los bytes sistemáticos conservan un CRC válido.
 
 El decodificador corresponde al código, paridad y generadores de T6. Para Viterbi se elige una **profundidad entre 1 y 128 pasos del trellis**. Esta opción afecta también a la terminación añadida por el codificador para recuperar los últimos bits. No se reinicia la decodificación por cada fragmento de entrenamiento.
 
-### Verificación de integridad (R7)
+### Verificación de integridad (R8)
 La entrada son los bytes estimados de una trama, incluido su CRC. Se calcula de nuevo CRC32 sobre el cuerpo recibido y se compara con el valor final. La salida contiene el **cuerpo recibido y el resultado de la comprobación**; el contenido no se corrige con esta operación. Si la trama es demasiado corta, la comprobación falla.
 
 No hay un umbral de CRC configurable. Este resultado se envía al control de entrega. En Visualizar errores se permite intentar la interpretación y descompresión aunque falle el CRC. En entrega con retransmisiones, un CRC incorrecto impide aceptar el paquete. Un CRC válido tampoco demuestra exactitud absoluta: un error no detectado sólo se reconocería al comparar con la fuente en el evaluador.
 
-### Lectura de cabecera (R8)
+### Lectura de cabecera (R9)
 La entrada es el cuerpo recibido. La salida separa el identificador de codificador, la información auxiliar de compresión y el contenido comprimido, junto con sus longitudes. Se comprueban el identificador de formato, los límites y la coherencia de las longitudes. Una cabecera inválida impide interpretar el paquete aunque el CRC resultase válido.
 
 No hay una elección independiente: utiliza el formato fijo de T4. La longitud útil en bits permite retirar el relleno con el que se almacenó el contenido comprimido en bytes.
 
-### Decodificación de fuente (R9)
+### Decodificación de fuente (R10)
 La entrada es el contenido comprimido de **un único paquete**, su información auxiliar y las longitudes leídas de la cabecera. La salida es el paquete de bytes reconstruido, o una indicación de que no se ha podido decodificar. La longitud debe coincidir con la longitud original esperada del paquete.
 
 El algoritmo se obtiene de la cabecera; no se elige un segundo compresor independiente en el receptor. El bloque no puede consultar los bytes originales para corregir contenido dañado. Si la estructura permite descomprimirlo, el modo Visualizar errores puede mostrar un paquete incorrecto; si no lo permite, se marca como no entregado.
 
-### Reensamblado (R10)
+### Reensamblado (R11)
 Las entradas son los paquetes que el modo de entrega permite presentar y sus posiciones, conocidas por el simulador. La salida es una **secuencia reconstruida de la misma longitud que la fuente**, acompañada por una máscara de bytes entregados. Se conservan las posiciones de paquetes ausentes; no se eliminan huecos ni se desplaza el contenido posterior.
 
 No tiene un parámetro independiente. En entrega fiable sólo se incorporan paquetes aceptados; al agotarse los intentos, se conserva su pérdida. Los marcadores de visualización se aplican después y no sustituyen a una máscara de entrega.
 
-### Destino de información (R11)
+### Destino de información (R12)
 Las entradas son la secuencia reconstruida, la máscara de entrega y el tipo y dimensiones de fuente conocidos en el escenario. La salida es el texto, la imagen o la telemetría mostrados al usuario. Las secuencias UTF-8 dañadas se representan con el carácter de sustitución del visor y los paquetes ausentes con signos ?. En una imagen, si falta cualquier componente de un píxel, se muestran sus tres componentes en gris.
 
 No hay una decisión de diseño independiente en este bloque. Se consultan la reconstrucción y la máscara conjuntamente: un píxel gris marcado como perdido no es información recuperada correctamente.
 
 ### Control de entrega y retransmisiones
-Las entradas de control son el resultado de R7 y las comprobaciones de estructura, decodificación y estado del receptor. La salida es una confirmación o solicitud de repetición y la decisión de entregar o abandonar el paquete. La tabla siguiente resume las opciones. El control actúa sobre la trama pendiente situada junto a T5. En el código se conservan también sus símbolos de datos para repetirlos desde T10 con nuevos pilotos; cada intento se decodifica de forma independiente, sin combinar copias.
+Las entradas de control son el resultado de R8 y las comprobaciones de estructura, decodificación y estado del receptor. La salida es una confirmación o solicitud de repetición y la decisión de entregar o abandonar el paquete. La tabla siguiente resume las opciones. El control actúa sobre la trama pendiente situada junto a T5. En el código se conservan también sus símbolos de datos para repetirlos desde T10 con nuevos pilotos; cada intento se decodifica de forma independiente, sin combinar copias.
 
 El retorno se modela ideal, sin errores ni pérdidas. Su duración y espera se contabilizan tras cada intento, incluido el último, y hacen avanzar el reloj del canal. La política no utiliza la comparación con la fuente original.
 

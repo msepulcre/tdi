@@ -115,17 +115,30 @@ def receive_chunk(channel, data_symbols, config, pilot_rng, initial=None, *, kal
     # Modelo FIR + offset por LS. El interior de los datos no interviene.
     indices = np.arange(guard+memory-1,train_stop)
     X = np.column_stack([transmitted[indices-k] for k in range(memory)]+[np.ones(len(indices))])
-    if config.channel_estimator == 'kalman':
-        coefficients,model_residual_power,kalman_state = track_channel(
-            X,received[indices],start_clock+indices,config.kalman_process_ratio,kalman_state)
+    dfe = config.equalizer=='dfe'
+    try:
+        next_state = kalman_state
+        if config.channel_estimator == 'kalman':
+            coefficients,model_residual_power,next_state = track_channel(
+                X,received[indices],start_clock+indices,config.kalman_process_ratio,kalman_state)
+        else:
+            coefficients,model_residual_power = fit_channel(X,received[indices],config.channel_estimator,
+                                                            config.estimation_regularization)
+        if not np.all(np.isfinite(coefficients)) or not np.isfinite(model_residual_power):
+            raise ValueError('La estimación del canal no es finita')
+    except (ValueError,np.linalg.LinAlgError,FloatingPointError):
+        if not dfe:
+            raise
+        h_est,b_est,model_residual_power = None,None,None
     else:
-        coefficients,model_residual_power = fit_channel(X,received[indices],config.channel_estimator,
-                                                        config.estimation_regularization)
-    h_est,b_est = coefficients[:-1],coefficients[-1]
-    centered = received-b_est
-    train_indices = np.arange(guard+max(m-1,d),train_stop)
-    U = np.column_stack([centered[train_indices-k] for k in range(m)])
-    targets = transmitted[train_indices-d]
+        h_est,b_est = coefficients[:-1],coefficients[-1]
+        kalman_state = next_state
+
+    if not dfe:
+        centered = received-b_est
+        train_indices = np.arange(guard+max(m-1,d),train_stop)
+        U = np.column_stack([centered[train_indices-k] for k in range(m)])
+        targets = transmitted[train_indices-d]
     divergence = False
     if config.equalizer=='direct':
         g = np.zeros(m,complex)
@@ -139,7 +152,7 @@ def receive_chunk(channel, data_symbols, config, pilot_rng, initial=None, *, kal
         g,pilot_errors,_,diverged_at = adapt(U,targets,config.step,initial=initial,
                                            normalized=config.equalizer=='nlms')
         divergence = diverged_at is not None
-    elif config.equalizer=='dfe':
+    elif dfe:
         equalized,g,pilot_errors = equalize_dfe(received,pilots,guard,len(data_symbols),config)
     elif config.equalizer=='estimated_mmse':
         g,_,_ = wiener(h_est,m,d,model_residual_power)
@@ -153,7 +166,7 @@ def receive_chunk(channel, data_symbols, config, pilot_rng, initial=None, *, kal
         # Referencia de canal conocido. Inaccesible a escenarios ocultos.
         g,_,_ = wiener(channel.h,m,d,channel.noise_power)
         pilot_errors = targets-U@g
-    if config.equalizer!='dfe':
+    if not dfe:
         data_indices = guard+p+np.arange(len(data_symbols))+d
         V = np.column_stack([centered[data_indices-k] for k in range(m)])
         equalized = V@g

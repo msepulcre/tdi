@@ -70,7 +70,7 @@ class LinkConfig:
                 raise ValueError(f'{key} debe ser entero entre {low} y {high}')
         if type(self.delay) is not int or not 0 <= self.delay < self.equalizer_length:
             raise ValueError('Retardo fuera del ecualizador')
-        if self.pilot_symbols <= self.equalizer_length + self.channel_memory + 2:
+        if self.equalizer!='dfe' and self.pilot_symbols <= self.equalizer_length + self.channel_memory + 2:
             raise ValueError('Se necesitan más pilotos que coeficientes y memoria')
         if not math.isfinite(self.esn0_db) or not -20 <= self.esn0_db <= 80:
             raise ValueError('Es/N0 debe estar entre -20 y 80 dB')
