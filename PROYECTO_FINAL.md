@@ -163,13 +163,16 @@ La entrada principal son las observaciones complejas; la salida es una estimaci�
 
 La tabla siguiente resume las elecciones. LMS conserva los pesos entre entrenamientos. Durante los datos se puede mantener el filtro fijo o adaptarlo mediante decisiones. El retardo de decisión determina la alineación de los símbolos recuperados.
 
+**DFE con pilotos** ajusta por mínimos cuadrados el filtro directo, el de realimentación y un término constante. Utiliza las muestras recibidas y los pilotos conocidos, también como símbolos anteriores durante el entrenamiento. En el tramo de datos, los pesos se mantienen fijos y el filtro de realimentación usa las decisiones anteriores para cancelar sus ecos. Una decisión incorrecta puede afectar a las siguientes. El ajuste DFE no usa los coeficientes de canal ni el desplazamiento estimados por R12, que se siguen calculando para el diagnóstico.
+
 | Parámetro | Opciones y significado |
 |---|---|
-| Método | Directo sin cancelación de ecos, LS, ZF estimado, MMSE estimado y LMS. Wiener ideal usa los coeficientes verdaderos como referencia en Plano, Multitrayecto y EPA/EVA fijos. |
+| Método | Directo sin cancelación de ecos, LS, ZF estimado, MMSE estimado, LMS y DFE con pilotos. Wiener ideal usa los coeficientes verdaderos como referencia en Plano, Multitrayecto y EPA/EVA fijos. |
 | Longitud | Entre 1 y 64 coeficientes M. |
 | Retardo | Entero D con 0≤ D<M; afecta a la alineación y a las guardas. |
 | Paso | Entre 0.00001 y 1.99 en la interfaz. Actúa en LMS; no garantiza estabilidad por estar admitido en el panel. |
 | Seguimiento durante datos | Con LMS. Actualiza con los símbolos decididos después de ecualizar. |
+| Taps DFE | De 1 a 16 decisiones anteriores que usa el filtro de realimentación. Con DFE, la longitud M corresponde al filtro directo. Al aumentar ambas longitudes, puede ser necesario aumentar los pilotos por fragmento. |
 
 ZF aproxima una respuesta de impulso usando el canal estimado y el retardo elegido. Puede amplificar el ruido. Los errores de decisión pueden desplazar el filtro si se activa el seguimiento durante datos.
 
@@ -422,6 +425,9 @@ Receptores:
 - ZF estimado: obtiene un FIR que aproxima la inversión del canal estimado.
 - LMS: adapta con pilotos y conserva los pesos entre entrenamientos. Puede
   mantener los pesos durante los datos o actualizarlos con decisiones duras.
+- DFE con pilotos: ajusta un filtro directo y otro de realimentación en cada
+  entrenamiento. Admite BPSK, QPSK y 16-QAM. Realimenta decisiones durante los
+  datos con pesos fijos.
 - Wiener ideal: referencia con los coeficientes verdaderos y el modelo de
   símbolos blancos de media cero, disponible en Plano, Multitrayecto y EPA/EVA fijos.
 

@@ -40,6 +40,7 @@ class LinkConfig:
     rs_parity_bytes: int = 16
     kalman_process_ratio: float = .00001
     decision_directed: bool = False
+    dfe_feedback_length: int = 3
 
     def validate(self):
         for field in ('noise_enabled', 'decision_directed'):
@@ -51,7 +52,7 @@ class LinkConfig:
                  'channel':('known_flat','known_multipath','hidden_fixed','hidden_slow','hidden_switch',
                             'profile_epa','profile_eva','profile_eva_mobile','hidden_profile',
                             'hidden_case_a','hidden_case_b','hidden_case_c'),
-                 'equalizer':('direct','ls','lms','nlms','zf','estimated_mmse','wiener_oracle'),
+                 'equalizer':('direct','ls','lms','nlms','dfe','zf','estimated_mmse','wiener_oracle'),
                  'channel_estimator':('ls','ridge','kalman'),
                  'delivery_mode':('visualize','reliable'),'decoder_decision':('hard','soft')}
         for key, choices in enums.items():
@@ -62,7 +63,7 @@ class LinkConfig:
                   'pilot_symbols':(8,4096),'pilot_interval':(8,65536),'seed':(0,2**32-1),
                   'max_retransmissions':(0,10),'feedback_symbols':(1,4096),
                   'turnaround_symbols':(0,4096),'calibration_symbols':(8,512),
-                  'interleaver_rows':(1,64),'rs_parity_bytes':(2,64)}
+                  'interleaver_rows':(1,64),'rs_parity_bytes':(2,64),'dfe_feedback_length':(1,16)}
         for key,(low,high) in bounds.items():
             value = getattr(self,key)
             if type(value) is not int or not low <= value <= high:
@@ -85,6 +86,13 @@ class LinkConfig:
             raise ValueError('La relación de varianzas de Kalman debe estar entre 0 y 1')
         if self.decision_directed and (self.equalizer not in ('lms','nlms') or self.decoder_decision != 'hard'):
             raise ValueError('El seguimiento dirigido requiere LMS o NLMS y decisión dura')
+        if self.equalizer=='dfe':
+            if self.decoder_decision!='hard':
+                raise ValueError('El DFE requiere decisión dura')
+            m, q = self.equalizer_length, self.dfe_feedback_length
+            available = self.pilot_symbols - max(m-1, self.delay+q)
+            if available <= m+q+1:
+                raise ValueError('Aumenta los pilotos o reduce la longitud de los filtros del DFE')
         if self.decoder_decision=='soft':
             if self.coding!='convolutional':
                 raise ValueError('La decisión blanda requiere código convolucional')

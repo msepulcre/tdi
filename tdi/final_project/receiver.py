@@ -75,6 +75,31 @@ def track_equalizer(windows, weights, config):
     return equalized, weights, False
 
 
+def equalize_dfe(received, pilots, guard, data_length, config):
+    """Ajusta ambos filtros y el sesgo con pilotos, y realimenta decisiones en datos."""
+    m, d, q = config.equalizer_length, config.delay, config.dfe_feedback_length
+    data_start = guard + len(pilots)
+    training = np.arange(guard+max(m-1,d+q),data_start)
+    previous = training[:,None] - guard - d - np.arange(1,q+1)
+    windows = received[training[:,None]-np.arange(m)]
+    design = np.column_stack((windows,pilots[previous],np.ones(len(training))))
+    targets = pilots[training-guard-d]
+    # La solución de norma mínima admite columnas dependientes incluso sin ruido.
+    weights = np.linalg.lstsq(design,targets,rcond=None)[0]
+    pilot_errors = targets-design@weights
+
+    data = data_start+np.arange(data_length)+d
+    equalized = received[data[:,None]-np.arange(m)]@weights[:m] + weights[-1]
+    decisions = np.empty(q+data_length,dtype=complex)
+    decisions[:q] = pilots[-q:]
+    points, _ = constellation(config.modulation)
+    feedback = weights[m:m+q][::-1]
+    for index in range(data_length):
+        equalized[index] += decisions[index:index+q] @ feedback
+        decisions[index+q] = points[np.argmin(abs(equalized[index]-points)**2)]
+    return equalized,weights,pilot_errors
+
+
 def receive_chunk(channel, data_symbols, config, pilot_rng, initial=None, *, kalman_state=None):
     m,d = config.equalizer_length,config.delay
     memory = config.channel_memory
@@ -114,6 +139,8 @@ def receive_chunk(channel, data_symbols, config, pilot_rng, initial=None, *, kal
         g,pilot_errors,_,diverged_at = adapt(U,targets,config.step,initial=initial,
                                            normalized=config.equalizer=='nlms')
         divergence = diverged_at is not None
+    elif config.equalizer=='dfe':
+        equalized,g,pilot_errors = equalize_dfe(received,pilots,guard,len(data_symbols),config)
     elif config.equalizer=='estimated_mmse':
         g,_,_ = wiener(h_est,m,d,model_residual_power)
         pilot_errors = targets-U@g
@@ -126,11 +153,12 @@ def receive_chunk(channel, data_symbols, config, pilot_rng, initial=None, *, kal
         # Referencia de canal conocido. Inaccesible a escenarios ocultos.
         g,_,_ = wiener(channel.h,m,d,channel.noise_power)
         pilot_errors = targets-U@g
-    data_indices = guard+p+np.arange(len(data_symbols))+d
-    V = np.column_stack([centered[data_indices-k] for k in range(m)])
-    equalized = V@g
-    if config.decision_directed and not divergence:
-        equalized,g,divergence = track_equalizer(V,g,config)
+    if config.equalizer!='dfe':
+        data_indices = guard+p+np.arange(len(data_symbols))+d
+        V = np.column_stack([centered[data_indices-k] for k in range(m)])
+        equalized = V@g
+        if config.decision_directed and not divergence:
+            equalized,g,divergence = track_equalizer(V,g,config)
     gain,offset,noise_power = 1.+0j,0j,0.
     calibration_failed = False
     if soft:

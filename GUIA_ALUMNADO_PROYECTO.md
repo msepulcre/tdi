@@ -81,6 +81,11 @@ El resumen conjunto calcula los cocientes a partir de los totales.
   2048 para validar; comparación con 32 en EPA.
   En cada condición: PER media ≤0.05, tasa útil media ≥0.45 y latencia media ≤6500.
 
+**DFE con pilotos** es una opción de recepción en los tres casos. Seleccionad la
+longitud del filtro directo con **Longitud M** y el número de decisiones
+anteriores usadas para cancelar ecos con **Taps DFE**. Podéis incluirlo como
+alternativa a un ecualizador lineal en una de las comparaciones del receptor.
+
 Los tres casos utilizan CRC/ARQ con hasta tres retransmisiones permitidas.
 En A y B se cobra un ACK/NACK de 16 períodos y una espera de 32 por intento.
 

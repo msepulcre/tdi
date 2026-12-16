@@ -264,10 +264,26 @@ def export_results_zip(folders):
     return archive.getvalue()
 
 
-def list_experiments(base):
-    base = Path(base)
-    return sorted((p for p in base.glob('*') if p.is_dir() and not p.name.startswith('.')
-                   and (p/'experimento.json').exists()),reverse=True)
+def list_experiments(base, *, on_permission_error=None):
+    """Lista los ensayos legibles aunque alguna carpeta tenga permisos distintos."""
+    try:
+        entries = list(Path(base).iterdir())
+    except FileNotFoundError:
+        return []
+    saved = []
+    for folder in entries:
+        if folder.name.startswith('.'):
+            continue
+        try:
+            if folder.is_dir():
+                with (folder/'experimento.json').open('rb'):
+                    saved.append(folder)
+        except (FileNotFoundError,NotADirectoryError):
+            continue
+        except PermissionError:
+            if on_permission_error is not None:
+                on_permission_error(folder)
+    return sorted(saved,reverse=True)
 
 
 def trash_experiment(base, folder):

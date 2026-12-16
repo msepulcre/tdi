@@ -63,6 +63,25 @@ def test_new_options_round_trip_without_noise(equalizer, tracking, modulation):
     assert result.metrics['nack_messages'] == 0
 
 
+@pytest.mark.parametrize('modulation', ['BPSK','QPSK','16-QAM'])
+def test_dfe_cancels_complex_echoes_using_previous_decisions(modulation):
+    cfg = LinkConfig(coding='none', modulation=modulation, equalizer='dfe',
+                     taps=((.9,.35),(.65,-.3),(-.4,.15)), offset=(.2,-.25),
+                     equalizer_length=1, dfe_feedback_length=2, noise_enabled=False,
+                     pilot_symbols=64, pilot_interval=37, source_block_bytes=32)
+    source = Source(bytes(range(123)))
+    result = simulate(source,cfg)
+    assert result.reconstructed==source.data
+    assert result.metrics['ber_before_fec']==0.
+    assert len(result.chunks)>1
+
+
+def test_dfe_rejects_insufficient_training():
+    cfg = LinkConfig(equalizer='dfe',equalizer_length=7,dfe_feedback_length=5,pilot_symbols=16)
+    with pytest.raises(ValueError,match='Aumenta los pilotos'):
+        cfg.validate()
+
+
 def test_decision_tracking_rejects_incompatible_equalizer_and_soft_output():
     cfg = LinkConfig(equalizer='lms', decision_directed=True)
     with pytest.raises(ValueError, match='seguimiento dirigido'):

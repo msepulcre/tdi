@@ -27,7 +27,7 @@ SETUP = 'Configuración del sistema'
 RESULTS_TAB = 'Resultados'
 HISTORY = 'Simulaciones realizadas'
 GUIDE = 'Guía'
-PANEL_EQUALIZERS = ('direct','ls','zf','estimated_mmse','lms','wiener_oracle')
+PANEL_EQUALIZERS = ('direct','ls','zf','estimated_mmse','lms','dfe','wiener_oracle')
 INTERNAL_DECODER_FIELDS = {'decoder_decision','calibration_symbols'}
 CHANNEL_LABELS = {
     'known_flat': 'Plano',
@@ -194,7 +194,7 @@ def select(label,field,options,disabled=False):
              'hamming':'Hamming','secded':'SECDED (ensayo antiguo)','convolutional':'Convolucional',
              'reed_solomon':'Reed–Solomon','kalman':'Kalman','zf':'ZF estimado',
              'direct':'Compensación sin cancelar ecos',
-             'ls':'LS con pilotos','lms':'LMS',
+             'ls':'LS con pilotos','lms':'LMS','dfe':'DFE con pilotos',
              'ridge':'MAP con previa gaussiana','estimated_mmse':'MMSE · canal estimado',
              'wiener_oracle':'Wiener · referencia ideal','visualize':'Visualizar errores',
              'reliable':'CRC y retransmisiones'}
@@ -345,8 +345,12 @@ with setup, st.container(key='panel_enlace'):
             cfg['step'] = decimal('Paso LMS','step',.00001,1.99,.01,'%.5f',disabled=not adaptive)
         if not adaptive:
             st.session_state['cfg_decision_directed'] = False
-        cfg['decision_directed'] = st.checkbox('Seguir en datos',value=defaults['decision_directed'],
+        tracking,feedback = st.columns([1.3,1],gap='small',vertical_alignment='bottom')
+        cfg['decision_directed'] = tracking.checkbox('Seguir en datos',value=defaults['decision_directed'],
             key='cfg_decision_directed',help=FIELD_HELP['decision_directed'],disabled=not adaptive)
+        with feedback:
+            cfg['dfe_feedback_length'] = integer('Taps DFE','dfe_feedback_length',1,16,
+                                                 disabled=cfg['equalizer']!='dfe')
     with demod_col:
         block('R3 Demodulación',fixed=True)
     cfg['decoder_decision'] = 'hard'
@@ -640,7 +644,14 @@ def undo_delete():
 
 
 if results_tab.open or history.open:
-    saved = list_experiments(RESULTS)
+    inaccessible = []
+    try:
+        saved = list_experiments(RESULTS,on_permission_error=inaccessible.append)
+    except OSError as error:
+        saved = []
+        st.error(f'No se puede leer la carpeta de simulaciones. {error}')
+    if inaccessible:
+        st.warning(f'Simulaciones que no se han podido listar por falta de permisos de lectura: {len(inaccessible)}.')
     names = {path:simulation_label(path) for path in saved}
 
 notice = st.session_state.pop('notice', None)

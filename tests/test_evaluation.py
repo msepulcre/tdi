@@ -61,7 +61,7 @@ def test_gui_dependencies_and_reset(tmp_path,monkeypatch):
     assert at.number_input(key='cfg_parity_bits').proto.disabled
     assert at.selectbox(key='cfg_equalizer').options==[
         'Compensación sin cancelar ecos','LS con pilotos','ZF estimado','MMSE · canal estimado',
-        'LMS','Wiener · referencia ideal',
+        'LMS','DFE con pilotos','Wiener · referencia ideal',
     ]
     assert not any(w.key=='cfg_decoder_decision' for w in at.selectbox)
     assert not any(w.key=='cfg_calibration_symbols' for w in at.number_input)
@@ -69,6 +69,11 @@ def test_gui_dependencies_and_reset(tmp_path,monkeypatch):
     assert not at.number_input(key='cfg_decision_depth').proto.disabled
     at.selectbox(key='cfg_equalizer').select('lms').run()
     assert not at.checkbox(key='cfg_decision_directed').proto.disabled
+    assert at.number_input(key='cfg_dfe_feedback_length').proto.disabled
+    at.selectbox(key='cfg_equalizer').select('dfe').run()
+    assert not at.number_input(key='cfg_dfe_feedback_length').proto.disabled
+    assert at.number_input(key='cfg_step').proto.disabled
+    assert at.checkbox(key='cfg_decision_directed').proto.disabled
 
     at.selectbox(key='cfg_compression').select('lz77').run()
     at.number_input(key='cfg_lz_window').set_value(50)
@@ -147,6 +152,34 @@ def test_gui_saves_named_simulations_and_opens_results(tmp_path,monkeypatch):
     assert not at.exception
     assert not at.error
     assert at.session_state['selected_simulation']==first
+
+
+def test_gui_opens_new_results_when_old_experiment_is_inaccessible(tmp_path,monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    base = tmp_path/'ensayos'
+    old = base/'simulacion_anterior'
+    old.mkdir(parents=True)
+    read_marker = Path.open
+
+    def deny_old_marker(path, *args, **kwargs):
+        if path==old/'experimento.json':
+            raise PermissionError(13,'Acceso denegado',str(path))
+        return read_marker(path,*args,**kwargs)
+
+    monkeypatch.setattr(Path,'open',deny_old_marker)
+    monkeypatch.setenv('TDI_RESULTS_DIR',str(base))
+    app = Path(__file__).resolve().parents[1]/'app_proyecto_final.py'
+    at = AppTest.from_file(str(app),default_timeout=45).run()
+    at.text_area(key='src_text').set_value('Texto breve')
+    at.selectbox(key='cfg_equalizer').select('dfe')
+    at.text_input(key='simulation_name').set_value('Prueba DFE')
+    at.button(key='run').click().run()
+    assert not at.exception and not at.error
+    assert any('permisos de lectura: 1' in warning.value for warning in at.warning)
+    folder = at.session_state['result_folder']
+    assert folder!=old and old.is_dir()
+    settings = json.loads((folder/'configuracion.json').read_text(encoding='utf-8'))['config']
+    assert settings['equalizer']=='dfe' and settings['dfe_feedback_length']==3
 
 
 def test_series_rates_use_combined_denominators():
