@@ -68,6 +68,7 @@ UI_HELP = {
     'exact': 'Exige que todos los bytes sean correctos y que no haya borrados. Para una serie se muestra cuántas repeticiones lo consiguieron. El evaluador hace la comprobación con la fuente original.',
     'uses': 'Períodos de símbolo consumidos. Incluyen datos, pilotos, guardas, retorno ACK/NACK y espera, con todos los intentos.',
     'latency': 'Tiempo medio por paquete en milisegundos desde el primer envío hasta que termina su último intento, incluidos el retorno y la espera. Se incluyen paquetes entregados y abandonados.',
+    'case_requirements': 'Se muestran las medias por semilla. A compara los bits de trama antes de FEC, incluidas cabeceras, CRC y metadatos de compresión, con los bits de la fuente. B mide el error de paquete antes del primer reenvío. C cuenta los paquetes perdidos o que terminan después de 2 ms, incluidos retorno y espera.',
     'crc': 'Número de intentos cuyo CRC32 no coincide; no son necesariamente paquetes finales perdidos. Un paquete puede fallar inicialmente y entregarse en un reintento.',
     'manual': 'La pestaña Guía muestra el manual completo. Usa los enlaces del índice o desplázate por la página.',
 }

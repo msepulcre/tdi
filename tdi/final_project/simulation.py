@@ -268,7 +268,10 @@ def simulate(source: Source, config: LinkConfig) -> SimulationResult:
                'image_mse_on_decodable_pixels':float(np.mean((reference[valid].astype(float)-reconstructed[valid])**2))
                     if source.kind=='image' and np.any(valid) else None,
                'seconds':perf_counter()-started}
-    metrics.update(physical_metrics(metrics,config),effective_esn0_db=float(effective_esn0_db(config)))
+    metrics.update(physical_metrics(metrics,config),effective_esn0_db=float(effective_esn0_db(config)),
+                   first_frame_bit_ratio=wire_bits_once/(8*len(source.data)),
+                   late_or_lost_packets=sum(not packet['exact'] or
+                       packet['latency_symbols']*config.symbol_period_ns>2e6+1e-6 for packet in packets))
     # Nombres nuevos precisan el denominador en ARQ. Se conservan los nombres
     # históricos para no romper los análisis CSV de la primera versión.
     metrics['source_ber_on_delivered_blocks'] = metrics['source_ber_on_decodable_blocks']

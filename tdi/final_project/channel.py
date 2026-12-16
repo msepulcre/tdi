@@ -7,8 +7,6 @@ from .profiles import make_profile,SOURCE_URL
 
 
 CASE_A_CHANNELS = ('reference_case_a','hidden_case_a')
-CASE_B_CHANNELS = ('reference_case_b','hidden_case_b')
-CASE_C_CHANNELS = ('reference_case_c','hidden_case_c')
 CASE_RATES = (1,2,3,4,5)
 FIR_REFERENCE_PERIOD_NS = 250.
 CASE_A_REFERENCE_TAPS = (.96+.05j, .32-.12j, -.19+.17j, .15+.04j)
@@ -16,8 +14,10 @@ CASE_A_HIDDEN_TAPS = (.16+.12j, -.14+.10j, .09-.17j, .91+.12j, .27-.20j, -.15-.0
 CASE_C_HIDDEN_TAPS = (.22-.18j, .72+.20j, -.33+.30j, .12-.22j, .14+.06j)
 CASE_OPERATING_CONDITIONS = {
     **dict.fromkeys(CASE_A_CHANNELS, (250.,10.,4000,8000,'Quijote de prueba')),
-    **dict.fromkeys(CASE_B_CHANNELS, (500.,20.,8000,16000,'Imagen de ejemplo')),
-    **dict.fromkeys(CASE_C_CHANNELS, (250.,15.,4000,512000,'Telemetría de ejemplo')),
+    'reference_case_b': (500.,14.,8000,16000,'Imagen de ejemplo'),
+    'hidden_case_b': (500.,19.,8000,16000,'Imagen de ejemplo'),
+    'reference_case_c': (250.,15.,4000,512000,'Telemetría de ejemplo'),
+    'hidden_case_c': (250.,13.,4000,512000,'Telemetría de ejemplo'),
 }
 
 

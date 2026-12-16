@@ -18,7 +18,7 @@ from tdi.final_project.reporting import (export_results_zip,save_experiment,load
 from tdi.final_project.evaluation import simulate_series
 from tdi.final_project.diagnostic_plots import save_run_plots,save_series_plots
 from tdi.final_project.help_text import FIELD_HELP,UI_HELP
-from tdi.final_project.result_views import aggregate_metrics,run_metrics,saved_runs
+from tdi.final_project.result_views import aggregate_metrics,case_requirement_checks,run_metrics,saved_runs
 
 ROOT = Path(__file__).resolve().parent
 RESULTS = Path(os.environ.get('TDI_RESULTS_DIR', ROOT/'resultados/proyecto_final')).resolve()
@@ -536,6 +536,28 @@ def show_metrics(metrics, runs):
             st.metric(label,value,help=UI_HELP[help_key],border=True)
 
 
+def show_case_requirements(config, runs):
+    checks = case_requirement_checks(config.channel,runs)
+    if not checks:
+        return
+    st.subheader('Requisitos del caso',anchor=False,help=UI_HELP['case_requirements'])
+    operating = CASE_OPERATING_CONDITIONS[config.channel]
+    source_bytes = {'Quijote de prueba':5056,'Imagen de ejemplo':12288,'Telemetría de ejemplo':1668}[operating[4]]
+    comparable = (not config.legacy_case_model and config.noise_enabled and config.esn0_db==operating[1]
+                  and config.offset==(0.,0.) and config.delivery_mode=='reliable' and config.max_retransmissions==3
+                  and np.isclose(config.feedback_symbols*config.symbol_period_ns,operating[2])
+                  and np.isclose(config.turnaround_symbols*config.symbol_period_ns,operating[3])
+                  and all(run['source_bytes']==source_bytes for run in runs))
+    if not comparable:
+        st.caption('Esta simulación tiene condiciones de operación distintas de las vigentes. '
+                   'Volved a simular en el escenario del caso para comprobar los requisitos.')
+    st.dataframe([{
+        'Métrica':label,'Resultado':f'{value*scale:.4g} {unit}' if value is not None else 'Sin datos',
+        'Límite':f'{relation} {limit*scale:g} {unit}',
+        'Cumple':('Sí' if passed else 'No') if comparable and passed is not None else '—',
+    } for label,value,limit,relation,scale,unit,passed in checks],hide_index=True)
+
+
 def show_plot_row(folder, title, filenames, help_keys, widths):
     help_text = '\n\n'.join(UI_HELP[key] for key in help_keys)
     st.subheader(title,anchor=False,help=help_text)
@@ -553,6 +575,9 @@ def show_series(folder,runs,metrics):
     st.subheader('Desglose por semilla',anchor=False)
     rows = [{'Semilla':seed,'Errores tras FEC':m['errors_after_fec'],'Bits tras FEC':m['bits_after_fec'],
              'BER tras FEC':m['ber_after_fec'],'PER (%)':100*m['packet_error_rate'],
+             'PER primer intento (%)':100*m['first_attempt_packet_error_rate'] if 'first_attempt_packet_error_rate' in m else None,
+             'Bits de trama / fuente (%)':100*m['first_frame_bit_ratio'] if 'first_frame_bit_ratio' in m else None,
+             'Paquetes fuera de 2 ms o perdidos':m.get('late_or_lost_packets'),
              'Bits útiles':m['useful_bits'],'Símbolos totales':m['channel_uses'],
              'Tasa bruta (Mbit/s)':m['gross_bitrate_mbps'],
              'Tasa útil (Mbit/s)':m['goodput_mbps'],
@@ -673,11 +698,13 @@ def show_results(folder,controls):
             runs = {value:run_metrics(path) for value,path in paths.items()}
             totals = aggregate_metrics(list(runs.values()))
             show_metrics(totals,list(runs.values()))
+            show_case_requirements(cfg,list(runs.values()))
             show_series(folder,runs,totals)
         else:
             folder = paths[seed]
             metrics = run_metrics(folder)
             show_metrics(metrics,[metrics])
+            show_case_requirements(cfg,[metrics])
             show_run(source,cfg,folder,seed,metrics)
 
 

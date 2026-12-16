@@ -104,7 +104,7 @@ def test_gui_fields_have_help_and_manual_available(tmp_path,monkeypatch):
 
 @pytest.mark.parametrize(('channel','name','rate','snr','ack','wait','filename'),[
     ('reference_case_a','Quijote de prueba',3,10.,4000,8000,'quijote_prueba.txt'),
-    ('hidden_case_b','Imagen de ejemplo',5,20.,8000,16000,None),
+    ('hidden_case_b','Imagen de ejemplo',5,19.,8000,16000,None),
     ('reference_case_c','Telemetría de ejemplo',2,15.,4000,512000,'telemetria_prueba.csv'),
 ])
 def test_gui_case_saves_fixed_conditions_and_selected_speed(tmp_path,monkeypatch,channel,name,rate,snr,ack,wait,filename):
@@ -129,6 +129,7 @@ def test_gui_case_saves_fixed_conditions_and_selected_speed(tmp_path,monkeypatch
     metrics = json.loads((folder/'metricas.json').read_text(encoding='utf-8'))
     assert metrics['gross_bitrate_mbps']==pytest.approx(2*rate)
     assert {'Tasa bruta (Mbit/s)','Tasa útil (Mbit/s)','Latencia media (ms)'} <= {m.label for m in at.metric}
+    assert any(item.value=='Requisitos del caso' for item in at.subheader)
 
 
 def test_legacy_mobile_case_uses_the_effective_symbol_period(tmp_path):

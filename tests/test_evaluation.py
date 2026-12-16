@@ -9,7 +9,7 @@ from tdi.final_project.config import LinkConfig
 from tdi.final_project.sources import text_source
 from tdi.final_project.presets import presets
 from tdi.final_project.evaluation import evaluate_design,DesignGoals
-from tdi.final_project.result_views import aggregate_metrics
+from tdi.final_project.result_views import aggregate_metrics,case_requirement_checks
 import tdi.final_project.evaluation as evaluation
 
 
@@ -17,6 +17,16 @@ def test_all_starting_points_are_valid():
     for config in presets().values():
         assert config.validate()==config
     assert DesignGoals(goodput_min=10).validate().goodput_min==10
+
+
+def test_case_requirement_checks_use_seed_means_and_count_all_missed_deadlines():
+    first = {'packet_error_rate':0.,'goodput_mbps':2.4,'mean_packet_latency_ms':.8,
+             'first_frame_bit_ratio':.8,'first_attempt_packet_error_rate':.09,'late_or_lost_packets':0}
+    second = {**first,'first_attempt_packet_error_rate':.05,'late_or_lost_packets':1}
+    assert all(check[-1] for check in case_requirement_checks('reference_case_a',[first,second]))
+    assert case_requirement_checks('hidden_case_b',[first,second])[-1][-1]
+    deadline = case_requirement_checks('hidden_case_c',[first,second])[-1]
+    assert deadline[1]==1 and not deadline[-1]
 
 
 def test_goals_use_observations_and_export_each_seed(tmp_path,monkeypatch):

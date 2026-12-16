@@ -64,11 +64,11 @@ El resumen conjunto calcula los cocientes a partir de los totales.
 
 ## Casos de estudio
 
-| Caso | Canales en el panel | PER final media | Tasa útil media mínima | Latencia media máxima |
-|---|---|---:|---:|---:|
-| A | Multitrayecto · caso A y Desconocido · caso A | 10 % | 2,20 Mbit/s | 1,50 ms |
-| B | EVA publicado · caso B y Desconocido · caso B | 2 % | 1,20 Mbit/s | 0,90 ms |
-| C | EPA publicado · caso C y Desconocido · caso C | 5 % | 1,80 Mbit/s | 1,625 ms |
+| Caso | Es/N₀ de referencia en los dos canales | PER final media máxima | Tasa útil media mínima | Latencia media máxima | Requisito adicional |
+|---|---|---:|---:|---:|---|
+| A | 10 y 10 dB a 4 Msímbolos/s | 10 % | 2,20 Mbit/s | 1,50 ms | Bits de trama antes de FEC ≤ 85 % de los bits del archivo. |
+| B | 14 y 19 dB a 2 Msímbolos/s | 2 % | 1,20 Mbit/s | 0,90 ms | PER media al primer intento ≤ 7 %. |
+| C | 15 y 13 dB a 4 Msímbolos/s | 5 % | 1,80 Mbit/s | 1,625 ms | 0 paquetes perdidos o entregados después de 2 ms. |
 
 El panel fija la fuente, el ruido, el retorno y el máximo de tres reenvíos.
 Podéis elegir de 1 a 5 Msímbolos/s y todos los ajustes libres del transmisor
@@ -78,10 +78,10 @@ símbolo y el Es/N₀ efectivo.
 ## Evaluación experimental
 
 Buscad el diseño por separado para cada canal. Entre las configuraciones que
-probéis y cumplan los tres requisitos, elegid la de menor velocidad y, a
+probéis y cumplan todos los requisitos, elegid la de menor velocidad y, a
 igualdad de velocidad, la de menor latencia media. Justificad la elección con
 las métricas de las alternativas. Usad las semillas 101–103 para probar y
-901–905 para validar en cada canal.
+901–905 para validar en cada canal. Consultad **Requisitos del caso** en **Resultados**.
 
 ## Informe y presentación
 

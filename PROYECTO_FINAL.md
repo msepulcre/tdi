@@ -590,7 +590,14 @@ ruido. Se conserva la potencia transmitida al variar la velocidad, por lo que
 cambian el Es/N₀ efectivo y la rejilla de retardos. Entre las alternativas
 probadas que cumplen se prefiere la menor velocidad. A igualdad de velocidad,
 preferid la menor latencia media por paquete. Comprobad los límites con las
-semillas de validación en **Medias y dispersión entre semillas**.
+semillas de validación en **Requisitos del caso**.
+
+A utiliza un Es/N₀ de referencia de 10 dB en ambos canales a 4 Msímbolos/s.
+El presupuesto es un máximo del 85 % de bits de trama antes de FEC respecto
+al archivo. B utiliza 14 dB en EVA y 19 dB en el canal desconocido a
+2 Msímbolos/s, con una PER media al primer intento de hasta el 7 %. C utiliza
+15 dB en EPA y 13 dB en el canal desconocido a 4 Msímbolos/s. Todos los paquetes
+de la validación de C deben entregarse en 2 ms como máximo, incluido el retorno.
 Las fuentes comunes se conservan en `datos/proyecto_final/`.
 
 ## Ejemplo de duración y tasa útil
